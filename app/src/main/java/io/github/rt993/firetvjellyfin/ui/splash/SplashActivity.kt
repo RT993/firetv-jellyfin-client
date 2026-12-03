@@ -27,6 +27,7 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        JellyfinClientHolder.prefetchHome()
         playIntro(findViewById(R.id.splash_logo))
     }
 

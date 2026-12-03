@@ -6,7 +6,12 @@ import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.createJellyfin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.ClientInfo
+import org.jellyfin.sdk.model.UUID
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -121,6 +126,21 @@ object JellyfinClientHolder {
         credentialStore.username = profile.username
         credentialStore.loginTimestamp = System.currentTimeMillis()
     }
+
+    /**
+     * Warms the repository's in-memory caches with the same three requests Home makes, for the
+     * last-used profile, so Home can draw from memory when it opens. Runs on its own scope rather
+     * than a screen's, so it finishes even if the splash screen that started it has already gone.
+     */
+    fun prefetchHome() {
+        val repo = repository ?: return
+        val userId = credentialStore.userId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return
+        prefetchScope.launch { runCatching { repo.getUserViews(userId) } }
+        prefetchScope.launch { runCatching { repo.getRecentlyAdded(userId) } }
+        prefetchScope.launch { runCatching { repo.getResumeItems(userId) } }
+    }
+
+    private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun currentUserId(): String? = credentialStore.userId
 
