@@ -460,10 +460,24 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         val stream = index?.let { i -> mediaStreams.firstOrNull { it.type == MediaStreamType.SUBTITLE && it.index == i } }
         val deliveryUrl = stream?.deliveryUrl ?: return null
         return MediaItem.SubtitleConfiguration.Builder(resolveJellyfinUrl(resolvedApi, deliveryUrl).toUri())
-            .setMimeType(MimeTypes.TEXT_VTT)
+            .setMimeType(subtitleMimeType(stream, deliveryUrl))
             .setLanguage(stream.language)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
             .build()
+    }
+
+    /**
+     * The format ExoPlayer should parse a sideloaded subtitle as. Taken from the delivery URL's
+     * extension, which is what the server actually sends, then from the codec as a fallback.
+     */
+    private fun subtitleMimeType(stream: MediaStream, deliveryUrl: String): String {
+        val extension = deliveryUrl.substringBefore('?').substringAfterLast('.', "").lowercase()
+        val format = extension.ifEmpty { stream.codec.orEmpty().lowercase() }
+        return when (format) {
+            "srt", "subrip" -> MimeTypes.APPLICATION_SUBRIP
+            "ass", "ssa" -> MimeTypes.TEXT_SSA
+            else -> MimeTypes.TEXT_VTT
+        }
     }
 
     private fun trackLabel(stream: MediaStream): String =
