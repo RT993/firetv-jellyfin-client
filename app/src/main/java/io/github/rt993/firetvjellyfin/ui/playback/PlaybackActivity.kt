@@ -828,6 +828,10 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private fun showTitleLogo(url: String) {
         Glide.with(this)
             .load(url)
+            // The logo view stays GONE until the image arrives, and a GONE view is never measured, so
+            // Glide would wait forever for a size. Loading at the image's own size avoids that; the
+            // view's maxWidth/maxHeight still scale it down on screen.
+            .override(Target.SIZE_ORIGINAL)
             .listener(object : RequestListener<Drawable> {
                 override fun onLoadFailed(
                     e: GlideException?,
