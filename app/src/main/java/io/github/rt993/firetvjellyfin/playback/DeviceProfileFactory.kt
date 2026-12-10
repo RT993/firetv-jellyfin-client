@@ -1,5 +1,6 @@
 package io.github.rt993.firetvjellyfin.playback
 
+import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import org.jellyfin.sdk.model.api.CodecProfile
 import org.jellyfin.sdk.model.api.CodecType
@@ -27,6 +28,20 @@ private val hevcMaxSize: Pair<Int, Int> by lazy {
                 .getOrDefault(false)
     }
     if (decodes4k) 3840 to 2160 else 1920 to 1080
+}
+
+/**
+ * Whether this device's HEVC decoder handles 10-bit (Main 10) streams. 4K discs are usually 10-bit,
+ * so a device without this would transcode every one of them even if the resolution is fine.
+ */
+private val hevcMain10Supported: Boolean by lazy {
+    MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+        !info.isEncoder && info.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) } &&
+            runCatching {
+                info.getCapabilitiesForType("video/hevc").profileLevels
+                    .any { it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 }
+            }.getOrDefault(false)
+    }
 }
 
 /**
@@ -140,6 +155,12 @@ fun buildDeviceProfile(): DeviceProfile = DeviceProfile(
                     property = ProfileConditionValue.HEIGHT,
                     value = hevcMaxSize.second.toString(),
                     isRequired = false,
+                ),
+                ProfileCondition(
+                    condition = ProfileConditionType.LESS_THAN_EQUAL,
+                    property = ProfileConditionValue.VIDEO_BIT_DEPTH,
+                    value = if (hevcMain10Supported) "10" else "8",
+                    isRequired = true,
                 ),
             ),
             applyConditions = emptyList(),
