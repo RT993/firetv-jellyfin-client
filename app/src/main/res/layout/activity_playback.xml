@@ -26,19 +26,13 @@
 
     </androidx.media3.ui.AspectRatioFrameLayout>
 
-    <!-- Minimal overlay: nothing but a soft gradient at the bottom, a small title at the top-left,
-         the transport icons in the centre, and a thin scrubber along the bottom. All of it hides
-         together after a few seconds without input. -->
+    <!-- Minimal overlay: no background shading, a small title at the top-left, the transport icons
+         in the centre, and a thin scrubber along the bottom. All of it hides together after a few
+         seconds without input - except while paused, when it stays up with the info panel. -->
     <FrameLayout
         android:id="@+id/playback_controls"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="260dp"
-            android:layout_gravity="bottom"
-            android:background="@drawable/player_bottom_scrim" />
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -68,6 +62,61 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="16sp"
                 tools:text="Direct play" />
+
+        </LinearLayout>
+
+        <!-- Shown only while paused. Deliberately narrow (360dp, ending before the centre play
+             button's left edge) so it never sits on top of the transport icons. No quality or audio
+             badges here - just what the title is about. -->
+        <LinearLayout
+            android:id="@+id/pause_info"
+            android:layout_width="360dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_marginStart="56dp"
+            android:layout_marginTop="120dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/info_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:shadowColor="#CC000000"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
+                android:textColor="@color/text_secondary"
+                android:textSize="15sp"
+                tools:text="2004  ·  1h 37m  ·  PG  ·  ★ 6.9  ·  Family, Fantasy" />
+
+            <TextView
+                android:id="@+id/info_overview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:ellipsize="end"
+                android:maxLines="5"
+                android:shadowColor="#CC000000"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/info_cast"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:shadowColor="#CC000000"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
 
         </LinearLayout>
 

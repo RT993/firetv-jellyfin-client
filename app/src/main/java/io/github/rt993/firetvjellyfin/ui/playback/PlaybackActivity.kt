@@ -46,6 +46,7 @@ import io.github.rt993.firetvjellyfin.playback.PlaybackSelection
 import io.github.rt993.firetvjellyfin.playback.resolveJellyfinUrl
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
 import io.github.rt993.firetvjellyfin.util.CrashLogger
+import io.github.rt993.firetvjellyfin.util.formatRuntimeTicks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,6 +59,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.PlayMethod
 import java.util.Locale
 import java.util.UUID
@@ -143,8 +145,15 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var upNextTitle: TextView
     private lateinit var upNextCountdown: TextView
     private lateinit var btnUpNextPlay: View
+    private lateinit var pauseInfo: View
+    private lateinit var infoMeta: TextView
+    private lateinit var infoOverview: TextView
+    private lateinit var infoCast: TextView
 
-    private val hideControlsRunnable = Runnable { controls.visibility = View.GONE }
+    // Never auto-hides while paused - the overlay stays up so the info panel stays readable.
+    private val hideControlsRunnable = Runnable {
+        if (player?.playWhenReady != false) controls.visibility = View.GONE
+    }
     private val progressRunnable = object : Runnable {
         override fun run() {
             updateProgress()
@@ -190,6 +199,10 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         upNextTitle = findViewById(R.id.up_next_title)
         upNextCountdown = findViewById(R.id.up_next_countdown)
         btnUpNextPlay = findViewById(R.id.btn_up_next_play)
+        pauseInfo = findViewById(R.id.pause_info)
+        infoMeta = findViewById(R.id.info_meta)
+        infoOverview = findViewById(R.id.info_overview)
+        infoCast = findViewById(R.id.info_cast)
 
         btnRewind.setOnClickListener { handleSeekPress(-1) }
         btnForward.setOnClickListener { handleSeekPress(1) }
@@ -263,6 +276,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             val serverRecap = recapDeferred.await()?.toSegment()
             val serverOutro = outroDeferred.await()?.toSegment()
             val item = itemDeferred.await()
+            item?.let { bindPauseInfo(it) }
             introSegment = serverIntro ?: item?.let { chapterSegment(it, INTRO_CHAPTER) }
             recapSegment = serverRecap ?: item?.let { chapterSegment(it, RECAP_CHAPTER) }
             outroSegment = serverOutro ?: item?.let { chapterSegment(it, OUTRO_CHAPTER) }
@@ -347,6 +361,11 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
                 btnPlayPause.setImageResource(if (isPlaying) R.drawable.ic_playback_pause else R.drawable.ic_hero_play)
                 btnPlayPause.contentDescription =
                     getString(if (isPlaying) R.string.playback_pause else R.string.playback_play)
+            }
+
+            // playWhenReady (not isPlaying) so a mid-playback buffer stall doesn't flash the info panel.
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                updatePauseInfo(playWhenReady)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -775,6 +794,38 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         } else {
             String.format(Locale.getDefault(), "%d:%02d", minutes, seconds)
         }
+    }
+
+    /** Paused: keep the overlay up and show the info panel. Playing: hide the panel and resume auto-hide. */
+    private fun updatePauseInfo(playing: Boolean) {
+        pauseInfo.visibility = if (playing) View.GONE else View.VISIBLE
+        if (playing) {
+            showControls()
+        } else {
+            controls.visibility = View.VISIBLE
+            uiHandler.removeCallbacks(hideControlsRunnable)
+        }
+    }
+
+    /** Fills the paused info panel from the full item. Quality/audio badges are deliberately left out. */
+    private fun bindPauseInfo(item: BaseItemDto) {
+        val meta = listOfNotNull(
+            item.productionYear?.toString(),
+            formatRuntimeTicks(item.runTimeTicks),
+            item.officialRating?.takeIf { it.isNotBlank() },
+            item.communityRating?.let { String.format(Locale.getDefault(), "★ %.1f", it) },
+            item.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+        ).joinToString("  ·  ")
+        infoMeta.text = meta
+        infoMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+
+        val overview = item.overview.orEmpty()
+        infoOverview.text = overview
+        infoOverview.visibility = if (overview.isBlank()) View.GONE else View.VISIBLE
+
+        val cast = item.people?.filter { it.type == PersonKind.ACTOR }?.take(6)?.mapNotNull { it.name }.orEmpty()
+        infoCast.text = if (cast.isEmpty()) "" else getString(R.string.details_starring_format, cast.joinToString(", "))
+        infoCast.visibility = if (cast.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun showControls() {
