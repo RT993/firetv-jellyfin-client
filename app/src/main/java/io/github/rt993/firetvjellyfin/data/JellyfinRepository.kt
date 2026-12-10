@@ -151,6 +151,23 @@ class JellyfinRepository(
     }
 
     /**
+     * One page of a library, for the paged library grid. Starts at [startIndex] and returns up to
+     * [limit] items, plus the library's total count so the grid knows when it has everything. Not
+     * cached: the grid keeps the pages it has already loaded.
+     */
+    suspend fun getItemsPage(userId: UUID, parentId: UUID, startIndex: Int, limit: Int): Pair<List<BaseItemDto>, Int> {
+        val request = GetItemsRequest(
+            userId = userId,
+            parentId = parentId,
+            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.BOX_SET),
+            startIndex = startIndex,
+            limit = limit,
+        )
+        val response = api.itemsApi.getItems(request).content
+        return response.items.orEmpty() to (response.totalRecordCount ?: 0)
+    }
+
+    /**
      * A single item with the fields the details screen needs. Jellyfin's /Items endpoint omits
      * overview, genres, cast, and media stream info by default (to keep list responses small)
      * unless explicitly requested via `fields` - without this, the details screen would silently
