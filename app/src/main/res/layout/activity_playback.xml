@@ -84,48 +84,45 @@
                 android:textSize="16sp"
                 tools:text="2004  ·  1h 37m  ·  PG  ·  Family, Fantasy" />
 
-        </LinearLayout>
-
-        <!-- Shown only while paused. Deliberately narrow (360dp, ending before the centre play
-             button's left edge) so it never sits on top of the transport icons. No quality or audio
-             badges here - just what the title is about. -->
-        <LinearLayout
-            android:id="@+id/pause_info"
-            android:layout_width="360dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|start"
-            android:layout_marginStart="56dp"
-            android:layout_marginTop="120dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/info_overview"
-                android:layout_width="match_parent"
+            <!-- Shown only while paused. It sits in the title column, below the logo and metadata, so
+                 it stacks under them at any screen size. Narrow (360dp) so it stays clear of the centre
+                 play button. No quality or audio badges - just the overview and cast. -->
+            <LinearLayout
+                android:id="@+id/pause_info"
+                android:layout_width="360dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:ellipsize="end"
-                android:maxLines="5"
-                android:shadowColor="#CC000000"
-                android:shadowDx="0"
-                android:shadowDy="2"
-                android:shadowRadius="6"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp" />
+                android:layout_marginTop="20dp"
+                android:orientation="vertical"
+                android:visibility="gone">
 
-            <TextView
-                android:id="@+id/info_cast"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:shadowColor="#CC000000"
-                android:shadowDx="0"
-                android:shadowDy="2"
-                android:shadowRadius="6"
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/info_overview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="5"
+                    android:shadowColor="#CC000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/info_cast"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:shadowColor="#CC000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
 
         </LinearLayout>
 
