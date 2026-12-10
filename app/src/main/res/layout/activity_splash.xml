@@ -4,25 +4,12 @@
     android:layout_height="match_parent"
     android:background="@color/background_dark">
 
-    <LinearLayout
+    <!-- The "tune-in" wordmark reveal (TuneInSplash.kt). It paints its own charcoal background
+         across the screen; the spinner and version label below sit on top of it. -->
+    <androidx.compose.ui.platform.ComposeView
         android:id="@+id/splash_logo"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:orientation="vertical"
-        android:gravity="center_horizontal">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/app_logo"
-            android:textAllCaps="true"
-            android:textColor="@color/text_primary"
-            android:textSize="44sp"
-            android:letterSpacing="0.04"
-            android:fontFamily="@font/royalty_criminals" />
-
-    </LinearLayout>
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <!-- Shown only if the home prefetch hasn't finished by the time the intro ends. -->
     <FrameLayout
