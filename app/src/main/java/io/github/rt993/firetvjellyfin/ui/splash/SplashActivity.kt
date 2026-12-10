@@ -15,6 +15,7 @@ import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.ui.login.LoginActivity
 import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
+import io.github.rt993.firetvjellyfin.util.spin
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -94,6 +95,7 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
             return
         }
         loadingSpinner.visibility = View.VISIBLE
+        loadingSpinner.spin()
         lifecycleScope.launch {
             withTimeoutOrNull(PREFETCH_TIMEOUT_MS) { job.join() }
             proceed()
