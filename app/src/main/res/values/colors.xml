@@ -6,4 +6,5 @@
     <color name="text_primary">#FFFFFF</color>
     <color name="text_secondary">#B0B8C0</color>
     <color name="login_error">#FF8080</color>
+    <color name="loader_color">#36D7B7</color>
 </resources>

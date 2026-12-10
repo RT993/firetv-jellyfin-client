@@ -25,14 +25,12 @@
     </LinearLayout>
 
     <!-- Shown only if the home prefetch hasn't finished by the time the intro ends. -->
-    <ImageView
+    <FrameLayout
         android:id="@+id/splash_loading"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="120dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/comet_spinner"
         android:visibility="gone" />
 
     <TextView

@@ -1,6 +1,5 @@
 package io.github.rt993.firetvjellyfin.ui.playback
 
-import android.animation.ObjectAnimator
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -16,6 +15,7 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -54,8 +54,8 @@ import io.github.rt993.firetvjellyfin.playback.PlaybackSelection
 import io.github.rt993.firetvjellyfin.playback.resolveJellyfinUrl
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
 import io.github.rt993.firetvjellyfin.util.CrashLogger
+import io.github.rt993.firetvjellyfin.util.createLoader
 import io.github.rt993.firetvjellyfin.util.formatRuntimeTicks
-import io.github.rt993.firetvjellyfin.util.spin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -159,8 +159,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var infoMeta: TextView
     private lateinit var infoOverview: TextView
     private lateinit var infoCast: TextView
-    private lateinit var loadingSpinner: View
-    private var loadingSpinnerAnim: ObjectAnimator? = null
+    private lateinit var loadingSpinner: FrameLayout
     private lateinit var titleLogo: ImageView
 
     // False until the first frame is ready. Until then the overlay stays hidden and the spinner shows.
@@ -199,7 +198,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         controls = findViewById(R.id.playback_controls)
         controls.visibility = View.GONE // revealed once the first frame is ready - see onFirstReady()
         loadingSpinner = findViewById(R.id.playback_loading)
-        loadingSpinnerAnim = loadingSpinner.spin()
+        loadingSpinner.addView(createLoader())
         titleText = findViewById(R.id.playback_title)
         titleLogo = findViewById(R.id.playback_title_logo)
         subtitleText = findViewById(R.id.playback_subtitle)
@@ -899,7 +898,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private fun onFirstReady() {
         playerReady = true
         loadingSpinner.visibility = View.GONE
-        loadingSpinnerAnim?.cancel()
         showControls()
         btnPlayPause.requestFocus()
     }

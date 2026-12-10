@@ -5,6 +5,7 @@ import android.animation.PropertyValuesHolder
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.FrameLayout
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
@@ -15,7 +16,7 @@ import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.ui.login.LoginActivity
 import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
-import io.github.rt993.firetvjellyfin.util.spin
+import io.github.rt993.firetvjellyfin.util.createLoader
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,12 +31,13 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
 
     private var pulse: ObjectAnimator? = null
     private var prefetchJob: Job? = null
-    private lateinit var loadingSpinner: View
+    private lateinit var loadingSpinner: FrameLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefetchJob = JellyfinClientHolder.prefetchHome()
         loadingSpinner = findViewById(R.id.splash_loading)
+        loadingSpinner.addView(createLoader())
         playIntro(findViewById(R.id.splash_logo))
     }
 
@@ -95,7 +97,6 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
             return
         }
         loadingSpinner.visibility = View.VISIBLE
-        loadingSpinner.spin()
         lifecycleScope.launch {
             withTimeoutOrNull(PREFETCH_TIMEOUT_MS) { job.join() }
             proceed()

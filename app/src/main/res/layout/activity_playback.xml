@@ -27,13 +27,11 @@
     </androidx.media3.ui.AspectRatioFrameLayout>
 
     <!-- Shown while the stream is loading; the overlay stays hidden until the first frame is ready. -->
-    <ImageView
+    <FrameLayout
         android:id="@+id/playback_loading"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="center"
-        android:importantForAccessibility="no"
-        android:src="@drawable/comet_spinner" />
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center" />
 
     <!-- Minimal overlay: no background shading, a small title at the top-left, the transport icons
          in the centre, and a thin scrubber along the bottom. All of it hides together after a few
