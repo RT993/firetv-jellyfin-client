@@ -380,7 +380,7 @@ private fun DetailsMetadata(
                 val isResume = (playTarget.userData?.playbackPositionTicks ?: 0L) > 0L
                 Button(
                     onClick = onPlay,
-                    colors = ButtonDefaults.colors(containerColor = GlassContainerActive),
+                    colors = ButtonDefaults.colors(containerColor = GlassContainerActive, contentColor = TreeHouseTextPrimary),
                     border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, GlassBorder), shape = GlassShape)),
                     shape = ButtonDefaults.shape(shape = GlassShape),
                 ) {
@@ -395,7 +395,10 @@ private fun DetailsMetadata(
             if (item.type != BaseItemKind.BOX_SET) {
                 Button(
                     onClick = onToggleFavorite,
-                    colors = ButtonDefaults.colors(containerColor = if (isFavorite) GlassContainerActive else GlassContainer),
+                    colors = ButtonDefaults.colors(
+                        containerColor = if (isFavorite) GlassContainerActive else GlassContainer,
+                        contentColor = TreeHouseTextPrimary,
+                    ),
                     border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, GlassBorder), shape = GlassShape)),
                     shape = ButtonDefaults.shape(shape = GlassShape),
                 ) {
@@ -534,6 +537,7 @@ private fun SeasonsAndEpisodes(
                     onClick = { selectedSeason = season },
                     colors = ButtonDefaults.colors(
                         containerColor = if (selected) GlassContainerActive else GlassContainer,
+                        contentColor = TreeHouseTextPrimary,
                     ),
                     border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, GlassBorder), shape = GlassShape)),
                     shape = ButtonDefaults.shape(shape = GlassShape),
