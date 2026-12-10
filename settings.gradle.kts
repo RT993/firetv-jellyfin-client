@@ -11,8 +11,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // LoadersPack-Android (the CurvesLoader) is only published here, not on Maven Central.
-        maven { url = uri("https://jitpack.io") }
     }
 }
 

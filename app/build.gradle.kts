@@ -114,9 +114,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
 
-    // CurvesLoader, the spinner shown on the splash and the player (Apache-2.0).
-    implementation("com.github.agrawalsuneet:LoadersPack-Android:1.2.3")
-
     // Room persistence
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
