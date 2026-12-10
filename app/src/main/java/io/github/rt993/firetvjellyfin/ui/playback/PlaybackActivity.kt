@@ -3,6 +3,7 @@ package io.github.rt993.firetvjellyfin.ui.playback
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -37,6 +39,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.SubtitleView
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
 import io.github.rt993.firetvjellyfin.R
 import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.data.JellyfinRepository
@@ -56,6 +63,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
@@ -150,6 +158,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var infoOverview: TextView
     private lateinit var infoCast: TextView
     private lateinit var loadingSpinner: View
+    private lateinit var titleLogo: ImageView
 
     // False until the first frame is ready. Until then the overlay stays hidden and the spinner shows.
     private var playerReady = false
@@ -188,6 +197,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         controls.visibility = View.GONE // revealed once the first frame is ready - see onFirstReady()
         loadingSpinner = findViewById(R.id.playback_loading)
         titleText = findViewById(R.id.playback_title)
+        titleLogo = findViewById(R.id.playback_title_logo)
         subtitleText = findViewById(R.id.playback_subtitle)
         positionLabel = findViewById(R.id.playback_position)
         durationLabel = findViewById(R.id.playback_duration)
@@ -287,6 +297,9 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             val series = item?.takeIf { it.type == BaseItemKind.EPISODE }?.seriesId
                 ?.let { sid -> runCatching { repo.getItem(resolvedUserId, sid) }.getOrNull() }
             item?.let { bindPauseInfo(it.withSeriesFallbacks(series)) }
+            // Only the item's own logo: an episode's title is its episode name, which a series logo would replace.
+            item?.takeIf { it.imageTags?.containsKey(ImageType.LOGO) == true }
+                ?.let { showTitleLogo(repo.buildImageUrl(it.id, imageType = ImageType.LOGO, maxWidth = 800)) }
             introSegment = serverIntro ?: item?.let { chapterSegment(it, INTRO_CHAPTER) }
             recapSegment = serverRecap ?: item?.let { chapterSegment(it, RECAP_CHAPTER) }
             outroSegment = serverOutro ?: item?.let { chapterSegment(it, OUTRO_CHAPTER) }
@@ -806,6 +819,36 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             controls.visibility = View.VISIBLE
             uiHandler.removeCallbacks(hideControlsRunnable)
         }
+    }
+
+    /**
+     * Swaps the plain title text for the title's logo artwork once it has loaded. If the image fails,
+     * the text stays as it was.
+     */
+    private fun showTitleLogo(url: String) {
+        Glide.with(this)
+            .load(url)
+            .listener(object : RequestListener<Drawable> {
+                override fun onLoadFailed(
+                    e: GlideException?,
+                    model: Any?,
+                    target: Target<Drawable>,
+                    isFirstResource: Boolean,
+                ): Boolean = false
+
+                override fun onResourceReady(
+                    resource: Drawable,
+                    model: Any,
+                    target: Target<Drawable>?,
+                    dataSource: DataSource,
+                    isFirstResource: Boolean,
+                ): Boolean {
+                    titleLogo.visibility = View.VISIBLE
+                    titleText.visibility = View.GONE
+                    return false
+                }
+            })
+            .into(titleLogo)
     }
 
     /** Fills any field the episode itself lacks from its parent series. */

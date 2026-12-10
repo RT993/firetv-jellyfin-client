@@ -52,6 +52,19 @@
             android:layout_marginTop="40dp"
             android:orientation="vertical">
 
+            <!-- The title's own logo artwork (as on the Details screen), shown instead of the plain title
+                 text when the server has one. The text stays as the fallback. -->
+            <ImageView
+                android:id="@+id/playback_title_logo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:adjustViewBounds="true"
+                android:importantForAccessibility="no"
+                android:maxHeight="96dp"
+                android:maxWidth="480dp"
+                android:scaleType="fitStart"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/playback_title"
                 android:layout_width="wrap_content"
