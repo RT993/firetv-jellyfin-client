@@ -282,7 +282,11 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             val serverRecap = recapDeferred.await()?.toSegment()
             val serverOutro = outroDeferred.await()?.toSegment()
             val item = itemDeferred.await()
-            item?.let { bindPauseInfo(it) }
+            // Episodes usually carry no genres, cast or rating of their own, so the panel fills those
+            // in from the parent series. Runtime and the episode's own overview stay episode-specific.
+            val series = item?.takeIf { it.type == BaseItemKind.EPISODE }?.seriesId
+                ?.let { sid -> runCatching { repo.getItem(resolvedUserId, sid) }.getOrNull() }
+            item?.let { bindPauseInfo(it.withSeriesFallbacks(series)) }
             introSegment = serverIntro ?: item?.let { chapterSegment(it, INTRO_CHAPTER) }
             recapSegment = serverRecap ?: item?.let { chapterSegment(it, RECAP_CHAPTER) }
             outroSegment = serverOutro ?: item?.let { chapterSegment(it, OUTRO_CHAPTER) }
@@ -802,6 +806,19 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             controls.visibility = View.VISIBLE
             uiHandler.removeCallbacks(hideControlsRunnable)
         }
+    }
+
+    /** Fills any field the episode itself lacks from its parent series. */
+    private fun BaseItemDto.withSeriesFallbacks(series: BaseItemDto?): BaseItemDto {
+        if (series == null) return this
+        return copy(
+            productionYear = productionYear ?: series.productionYear,
+            officialRating = officialRating?.takeIf { it.isNotBlank() } ?: series.officialRating,
+            communityRating = communityRating ?: series.communityRating,
+            genres = genres?.takeIf { it.isNotEmpty() } ?: series.genres,
+            overview = overview?.takeIf { it.isNotBlank() } ?: series.overview,
+            people = people?.takeIf { it.isNotEmpty() } ?: series.people,
+        )
     }
 
     /** Fills the paused info panel from the full item. Quality/audio badges are deliberately left out. */
