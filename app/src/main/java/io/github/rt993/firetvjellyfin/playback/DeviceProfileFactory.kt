@@ -1,5 +1,6 @@
 package io.github.rt993.firetvjellyfin.playback
 
+import android.media.MediaCodecList
 import org.jellyfin.sdk.model.api.CodecProfile
 import org.jellyfin.sdk.model.api.CodecType
 import org.jellyfin.sdk.model.api.DeviceProfile
@@ -13,6 +14,20 @@ import org.jellyfin.sdk.model.api.ProfileConditionValue
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.api.SubtitleProfile
 import org.jellyfin.sdk.model.api.TranscodingProfile
+
+/**
+ * The largest HEVC frame this device's hardware decoder reports it can handle: 4K on TVs with a
+ * 4K-capable decoder, 1080p on the Fire TV Stick. Asked of the system once, rather than hard-coded,
+ * so a 4K TV direct-plays 4K HEVC instead of transcoding it down.
+ */
+private val hevcMaxSize: Pair<Int, Int> by lazy {
+    val decodes4k = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+        !info.isEncoder && info.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) } &&
+            runCatching { info.getCapabilitiesForType("video/hevc").videoCapabilities.isSizeSupported(3840, 2160) }
+                .getOrDefault(false)
+    }
+    if (decodes4k) 3840 to 2160 else 1920 to 1080
+}
 
 /**
  * Describes what this app/device can play, so the Jellyfin server can tell us in one round trip
@@ -117,13 +132,13 @@ fun buildDeviceProfile(): DeviceProfile = DeviceProfile(
                 ProfileCondition(
                     condition = ProfileConditionType.LESS_THAN_EQUAL,
                     property = ProfileConditionValue.WIDTH,
-                    value = "1920",
+                    value = hevcMaxSize.first.toString(),
                     isRequired = false,
                 ),
                 ProfileCondition(
                     condition = ProfileConditionType.LESS_THAN_EQUAL,
                     property = ProfileConditionValue.HEIGHT,
-                    value = "1080",
+                    value = hevcMaxSize.second.toString(),
                     isRequired = false,
                 ),
             ),
