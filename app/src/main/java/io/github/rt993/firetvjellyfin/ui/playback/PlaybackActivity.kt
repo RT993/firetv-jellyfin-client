@@ -156,7 +156,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var upNextCountdown: TextView
     private lateinit var btnUpNextPlay: View
     private lateinit var pauseInfo: View
-    private lateinit var infoMeta: TextView
     private lateinit var infoOverview: TextView
     private lateinit var infoCast: TextView
     private lateinit var loadingSpinner: FrameLayout
@@ -219,7 +218,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         upNextCountdown = findViewById(R.id.up_next_countdown)
         btnUpNextPlay = findViewById(R.id.btn_up_next_play)
         pauseInfo = findViewById(R.id.pause_info)
-        infoMeta = findViewById(R.id.info_meta)
         infoOverview = findViewById(R.id.info_overview)
         infoCast = findViewById(R.id.info_cast)
 
@@ -880,10 +878,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             item.communityRating?.let { String.format(Locale.getDefault(), "★ %.1f", it) },
             item.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", "),
         ).joinToString("  ·  ")
-        infoMeta.text = meta
-        // Same line under the title, so the top-left label matches the paused info panel.
+        // The metadata line lives under the title only - the paused panel doesn't repeat it.
         subtitleText.text = meta
-        infoMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
 
         val overview = item.overview.orEmpty()
         infoOverview.text = overview

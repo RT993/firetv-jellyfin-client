@@ -100,18 +100,6 @@
             android:visibility="gone">
 
             <TextView
-                android:id="@+id/info_meta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:shadowColor="#CC000000"
-                android:shadowDx="0"
-                android:shadowDy="2"
-                android:shadowRadius="6"
-                android:textColor="@color/text_secondary"
-                android:textSize="15sp"
-                tools:text="2004  ·  1h 37m  ·  PG  ·  ★ 6.9  ·  Family, Fantasy" />
-
-            <TextView
                 android:id="@+id/info_overview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
