@@ -149,6 +149,10 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var infoMeta: TextView
     private lateinit var infoOverview: TextView
     private lateinit var infoCast: TextView
+    private lateinit var loadingSpinner: View
+
+    // False until the first frame is ready. Until then the overlay stays hidden and the spinner shows.
+    private var playerReady = false
 
     // Never auto-hides while paused - the overlay stays up so the info panel stays readable.
     private val hideControlsRunnable = Runnable {
@@ -181,6 +185,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         playerSurface = findViewById(R.id.player_surface)
         subtitleView = findViewById(R.id.player_subtitles)
         controls = findViewById(R.id.playback_controls)
+        controls.visibility = View.GONE // revealed once the first frame is ready - see onFirstReady()
+        loadingSpinner = findViewById(R.id.playback_loading)
         titleText = findViewById(R.id.playback_title)
         subtitleText = findViewById(R.id.playback_subtitle)
         positionLabel = findViewById(R.id.playback_position)
@@ -311,14 +317,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     }
 
     private fun startPlayback(api: ApiClient, startPositionTicks: Long) {
-        subtitleText.text = getString(
-            when (currentMode) {
-                PlaybackMode.DIRECT_PLAY -> R.string.playback_mode_direct
-                PlaybackMode.DIRECT_STREAM -> R.string.playback_mode_direct_stream
-                PlaybackMode.TRANSCODE -> R.string.playback_mode_transcode
-            },
-        )
-
         // A direct-play URL is one request, and the query-string access token
         // (PlaybackDecisionMaker.withAccessToken) covers that fine. An HLS transcode is a *chain*
         // of requests instead - master playlist, then the sub-playlist it references, then each
@@ -369,6 +367,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY && !playerReady) onFirstReady()
                 if (playbackState == Player.STATE_ENDED) playNextEpisodeIfAvailable()
             }
 
@@ -392,8 +391,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         reportPlaybackStart(startPositionMs * 10_000L)
         uiHandler.post(progressRunnable)
         uiHandler.postDelayed(reportProgressRunnable, PROGRESS_REPORT_INTERVAL_MS)
-        showControls()
-        btnPlayPause.requestFocus()
     }
 
     /**
@@ -801,7 +798,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         pauseInfo.visibility = if (playing) View.GONE else View.VISIBLE
         if (playing) {
             showControls()
-        } else {
+        } else if (playerReady) {
             controls.visibility = View.VISIBLE
             uiHandler.removeCallbacks(hideControlsRunnable)
         }
@@ -817,6 +814,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             item.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", "),
         ).joinToString("  ·  ")
         infoMeta.text = meta
+        // Same line under the title, so the top-left label matches the paused info panel.
+        subtitleText.text = meta
         infoMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
 
         val overview = item.overview.orEmpty()
@@ -828,7 +827,16 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         infoCast.visibility = if (cast.isEmpty()) View.GONE else View.VISIBLE
     }
 
+    /** The stream is ready to show: drop the loading spinner and bring the overlay up. */
+    private fun onFirstReady() {
+        playerReady = true
+        loadingSpinner.visibility = View.GONE
+        showControls()
+        btnPlayPause.requestFocus()
+    }
+
     private fun showControls() {
+        if (!playerReady) return
         controls.visibility = View.VISIBLE
         uiHandler.removeCallbacks(hideControlsRunnable)
         uiHandler.postDelayed(hideControlsRunnable, HIDE_DELAY_MS)

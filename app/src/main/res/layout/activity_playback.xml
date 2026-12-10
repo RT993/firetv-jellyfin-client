@@ -26,6 +26,16 @@
 
     </androidx.media3.ui.AspectRatioFrameLayout>
 
+    <!-- Shown while the stream is loading; the overlay stays hidden until the first frame is ready. -->
+    <ProgressBar
+        android:id="@+id/playback_loading"
+        style="?android:attr/progressBarStyleLarge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:indeterminate="true"
+        android:indeterminateTint="@color/text_primary" />
+
     <!-- Minimal overlay: no background shading, a small title at the top-left, the transport icons
          in the centre, and a thin scrubber along the bottom. All of it hides together after a few
          seconds without input - except while paused, when it stays up with the info panel. -->
@@ -61,7 +71,7 @@
                 android:layout_marginTop="4dp"
                 android:textColor="@color/text_secondary"
                 android:textSize="16sp"
-                tools:text="Direct play" />
+                tools:text="2004  ·  1h 37m  ·  PG  ·  Family, Fantasy" />
 
         </LinearLayout>
 

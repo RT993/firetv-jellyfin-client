@@ -9,11 +9,15 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import io.github.rt993.firetvjellyfin.R
 import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.ui.login.LoginActivity
 import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Launcher activity: fades the logo in, holds it, fades it out, then hands off to the profile
@@ -24,10 +28,13 @@ import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
 class SplashActivity : FragmentActivity(R.layout.activity_splash) {
 
     private var pulse: ObjectAnimator? = null
+    private var prefetchJob: Job? = null
+    private lateinit var loadingSpinner: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        JellyfinClientHolder.prefetchHome()
+        prefetchJob = JellyfinClientHolder.prefetchHome()
+        loadingSpinner = findViewById(R.id.splash_loading)
         playIntro(findViewById(R.id.splash_logo))
     }
 
@@ -71,8 +78,26 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
             .alpha(0f)
             .setDuration(FADE_OUT_MS)
             .setInterpolator(AccelerateInterpolator())
-            .withEndAction { proceed() }
+            .withEndAction { proceedWhenHomeReady() }
             .start()
+    }
+
+    /**
+     * Holds on the splash (spinner visible) until the home prefetch has cached everything Home
+     * needs, so the first Home screen opens with its data already in place. Capped by a timeout so a
+     * slow or unreachable server can't trap the user here.
+     */
+    private fun proceedWhenHomeReady() {
+        val job = prefetchJob
+        if (job == null || job.isCompleted) {
+            proceed()
+            return
+        }
+        loadingSpinner.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            withTimeoutOrNull(PREFETCH_TIMEOUT_MS) { job.join() }
+            proceed()
+        }
     }
 
     private fun proceed() {
@@ -98,5 +123,6 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
         private const val FADE_OUT_MS = 700L
         private const val PULSE_SCALE = 1.05f
         private const val PULSE_MS = 1200L
+        private const val PREFETCH_TIMEOUT_MS = 10_000L
     }
 }

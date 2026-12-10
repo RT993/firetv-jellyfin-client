@@ -9,6 +9,9 @@ import org.jellyfin.sdk.createJellyfin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.UUID
@@ -132,12 +135,17 @@ object JellyfinClientHolder {
      * last-used profile, so Home can draw from memory when it opens. Runs on its own scope rather
      * than a screen's, so it finishes even if the splash screen that started it has already gone.
      */
-    fun prefetchHome() {
-        val repo = repository ?: return
-        val userId = credentialStore.userId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return
-        prefetchScope.launch { runCatching { repo.getUserViews(userId) } }
-        prefetchScope.launch { runCatching { repo.getRecentlyAdded(userId) } }
-        prefetchScope.launch { runCatching { repo.getResumeItems(userId) } }
+    /** Returns a Job that completes once all three home-screen fetches have finished (or failed). */
+    fun prefetchHome(): Job? {
+        val repo = repository ?: return null
+        val userId = credentialStore.userId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return null
+        return prefetchScope.launch {
+            listOf(
+                async { runCatching { repo.getUserViews(userId) } },
+                async { runCatching { repo.getRecentlyAdded(userId) } },
+                async { runCatching { repo.getResumeItems(userId) } },
+            ).awaitAll()
+        }
     }
 
     private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
