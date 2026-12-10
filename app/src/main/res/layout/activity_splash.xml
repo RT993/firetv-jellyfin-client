@@ -32,7 +32,7 @@
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="120dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/circle_loader"
+        android:src="@drawable/comet_spinner"
         android:visibility="gone" />
 
     <TextView

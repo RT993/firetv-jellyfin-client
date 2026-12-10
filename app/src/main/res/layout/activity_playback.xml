@@ -33,7 +33,7 @@
         android:layout_height="48dp"
         android:layout_gravity="center"
         android:importantForAccessibility="no"
-        android:src="@drawable/circle_loader" />
+        android:src="@drawable/comet_spinner" />
 
     <!-- Minimal overlay: no background shading, a small title at the top-left, the transport icons
          in the centre, and a thin scrubber along the bottom. All of it hides together after a few
