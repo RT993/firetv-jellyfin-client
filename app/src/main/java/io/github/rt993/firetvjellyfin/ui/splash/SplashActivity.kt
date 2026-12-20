@@ -126,7 +126,7 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
         private const val TAG = "SplashActivity"
         private const val PREFETCH_TIMEOUT_MS = 10_000L
 
-        // The intro is 3.6 s; this only matters if the video stalls or never starts.
-        private const val INTRO_SAFETY_TIMEOUT_MS = 8_000L
+        // The intro is 6.4 s; this only matters if the video stalls or never starts.
+        private const val INTRO_SAFETY_TIMEOUT_MS = 10_000L
     }
 }
