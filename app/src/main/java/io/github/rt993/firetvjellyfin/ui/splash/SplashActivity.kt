@@ -26,8 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Launcher activity: plays the intro video (res/raw/splash_intro.mp4, the TREEHOUSE masked-heading
- * reveal), then hands off to the profile picker (if at least one profile has ever been saved) or
+ * Launcher activity: plays the intro video (res/raw/splash_intro.mp4: a white liquid splash that
+ * ends on the TREEHOUSE wordmark), then hands off to the profile picker (if at least one profile has ever been saved) or
  * Login for first-time setup - the routing LoginActivity used to do on its own onCreate. The
  * picker shows every time, regardless of whether a session happens to already be pre-warmed - see
  * [JellyfinClientHolder.hasAnyProfiles].
@@ -135,7 +135,7 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
         private const val TAG = "SplashActivity"
         private const val PREFETCH_TIMEOUT_MS = 10_000L
 
-        // The intro is 6.4 s; this only matters if the video stalls or never starts.
+        // The intro is 5.5 s; this only matters if the video stalls or never starts.
         private const val INTRO_SAFETY_TIMEOUT_MS = 10_000L
     }
 }
