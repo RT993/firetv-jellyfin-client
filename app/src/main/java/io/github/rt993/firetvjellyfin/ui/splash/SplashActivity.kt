@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Launcher activity: plays the "tune-in" wordmark reveal ([TuneInSplash]), then hands off to the profile
+ * Launcher activity: plays the "signal lock" wordmark reveal ([SplashReveal]), then hands off to the profile
  * picker (if at least one profile has ever been saved) or Login for first-time setup - the
  * routing LoginActivity used to do on its own onCreate. The picker shows every time, regardless of
  * whether a session happens to already be pre-warmed - see [JellyfinClientHolder.hasAnyProfiles].
@@ -37,7 +37,7 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
         loadingSpinner.addView(createLoader())
         val wordmark = getString(R.string.app_logo).uppercase()
         findViewById<ComposeView>(R.id.splash_logo).setContent {
-            TuneInSplash(
+            SplashReveal(
                 wordmark = wordmark,
                 fontFamily = FontFamily(Font(R.font.royalty_criminals)),
                 onFinished = ::proceedWhenHomeReady,

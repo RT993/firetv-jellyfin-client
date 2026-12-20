@@ -4,7 +4,7 @@
     android:layout_height="match_parent"
     android:background="@color/background_dark">
 
-    <!-- The "tune-in" wordmark reveal (TuneInSplash.kt). It paints its own charcoal background
+    <!-- The "signal lock" wordmark reveal (SplashReveal.kt). It paints its own charcoal background
          across the screen; the spinner and version label below sit on top of it. -->
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/splash_logo"
