@@ -19,6 +19,7 @@ import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.ui.login.LoginActivity
 import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
+import io.github.rt993.firetvjellyfin.util.StartupTrace
 import io.github.rt993.firetvjellyfin.util.createLoader
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -45,10 +46,13 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefetchJob = JellyfinClientHolder.prefetchHome()
-        loadingSpinner = findViewById(R.id.splash_loading)
-        loadingSpinner.addView(createLoader())
+        StartupTrace.mark("splash onCreate")
+        // The video first, so it can start as early as possible. The loading spinner (a Compose
+        // view, slow to build the first time) is only created if it's actually needed.
         playIntro(findViewById(R.id.splash_video))
+        loadingSpinner = findViewById(R.id.splash_loading)
+        prefetchJob = JellyfinClientHolder.prefetchHome()
+        StartupTrace.mark("splash onCreate done")
     }
 
     private fun playIntro(view: PlayerView) {
@@ -57,6 +61,10 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) onIntroFinished()
+            }
+
+            override fun onRenderedFirstFrame() {
+                StartupTrace.mark("splash video first frame")
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -91,6 +99,7 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
             proceed()
             return
         }
+        if (loadingSpinner.childCount == 0) loadingSpinner.addView(createLoader())
         loadingSpinner.visibility = View.VISIBLE
         lifecycleScope.launch {
             withTimeoutOrNull(PREFETCH_TIMEOUT_MS) { job.join() }

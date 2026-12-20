@@ -6,6 +6,7 @@ import com.bumptech.glide.integration.okhttp3.OkHttpUrlLoader
 import com.bumptech.glide.load.model.GlideUrl
 import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.util.CrashLogger
+import io.github.rt993.firetvjellyfin.util.StartupTrace
 import java.io.InputStream
 
 class JellyfinTvApplication : Application() {
@@ -24,8 +25,17 @@ class JellyfinTvApplication : Application() {
         // The remaining delay after this (confirmed via a logged timing capture, since multiple
         // guesses at client-side causes didn't pan out) turned out to be a stale cache on the
         // router, not anything in this app - resolved by a router restart, nothing left to fix here.
-        Glide.get(this).registry.replace(GlideUrl::class.java, InputStream::class.java, OkHttpUrlLoader.Factory())
+        //
+        // Initialised on a background thread: setting Glide up is slow on a Fire Stick and was
+        // holding up the very first frame of the splash. Nothing loads an image until well after
+        // the splash, and Glide.get() is synchronized, so an early caller just waits for it.
+        StartupTrace.mark("application start")
+        Thread({
+            Glide.get(this).registry.replace(GlideUrl::class.java, InputStream::class.java, OkHttpUrlLoader.Factory())
+            StartupTrace.mark("glide ready (background)")
+        }, "glide-init").start()
         CrashLogger.install(this)
         JellyfinClientHolder.initialize(this)
+        StartupTrace.mark("application ready")
     }
 }
