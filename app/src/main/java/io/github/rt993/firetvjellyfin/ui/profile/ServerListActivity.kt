@@ -50,6 +50,7 @@ import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.data.SavedServer
 import io.github.rt993.firetvjellyfin.data.ServerHealth
 import io.github.rt993.firetvjellyfin.data.ServerHealthMonitor
+import io.github.rt993.firetvjellyfin.ui.home.openHomeAsLastProfile
 import io.github.rt993.firetvjellyfin.ui.login.LoginActivity
 import io.github.rt993.firetvjellyfin.ui.splash.SplashActivity
 import io.github.rt993.firetvjellyfin.ui.theme.TreeHouseAccent
@@ -96,6 +97,11 @@ class ServerListActivity : ComponentActivity() {
     }
 
     private fun selectServer(server: SavedServer) {
+        // Profile picker disabled: open Home as this server's last-used profile (or its sign-in
+        // step if it has none). The original picker hand-off is kept, commented out, below.
+        if (server.url != currentUrl) JellyfinClientHolder.connect(server.url)
+        openHomeAsLastProfile(currentServerOnly = true)
+        /*
         if (server.url != currentUrl) {
             JellyfinClientHolder.connect(server.url)
             // Explicit navigation rather than just finish()ing back to whatever's underneath -
@@ -112,6 +118,7 @@ class ServerListActivity : ComponentActivity() {
             fadeToNextScreen()
         }
         finish()
+        */
     }
 
     private fun addServer() {

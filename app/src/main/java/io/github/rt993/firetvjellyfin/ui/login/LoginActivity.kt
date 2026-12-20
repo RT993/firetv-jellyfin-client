@@ -13,7 +13,9 @@ import androidx.lifecycle.lifecycleScope
 import io.github.rt993.firetvjellyfin.R
 import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.data.JellyfinRepository
-import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
+import io.github.rt993.firetvjellyfin.ui.home.openHomeAsLastProfile
+// Profile picker disabled - see openHomeAsLastProfile.
+// import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
 import io.github.rt993.firetvjellyfin.ui.splash.SplashActivity
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -287,13 +289,15 @@ class LoginActivity : FragmentActivity(R.layout.activity_login) {
     }
 
     private fun finishToProfileSelect() {
-        startActivity(
-            Intent(this, ProfileSelectActivity::class.java)
-                .putExtra(SplashActivity.EXTRA_FROM_SPLASH, true)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        )
-        fadeToNextScreen()
-        finish()
+        // Profile picker disabled: straight to Home as the profile that just signed in.
+        openHomeAsLastProfile()
+        // startActivity(
+        //     Intent(this, ProfileSelectActivity::class.java)
+        //         .putExtra(SplashActivity.EXTRA_FROM_SPLASH, true)
+        //         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        // )
+        // fadeToNextScreen()
+        // finish()
     }
 
     companion object {

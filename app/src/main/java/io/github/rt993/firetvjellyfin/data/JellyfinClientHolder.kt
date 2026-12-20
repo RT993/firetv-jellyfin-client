@@ -116,6 +116,18 @@ object JellyfinClientHolder {
     fun hasAnyProfiles(): Boolean = credentialStore.profiles.isNotEmpty()
 
     /**
+     * The current server's profile to open straight into, now that the profile picker is
+     * skipped: the last-active one if it's still saved, otherwise the first saved for this server.
+     */
+    fun lastUsedProfileOnCurrentServer(): SavedProfile? {
+        val current = savedProfilesForCurrentServer()
+        return current.firstOrNull { it.userId == credentialStore.userId } ?: current.firstOrNull()
+    }
+
+    /** As [lastUsedProfileOnCurrentServer], falling back to any saved profile on any server. */
+    fun lastUsedProfile(): SavedProfile? = lastUsedProfileOnCurrentServer() ?: credentialStore.profiles.firstOrNull()
+
+    /**
      * Switches to [profile]: connects to its server first if that isn't already the live
      * connection, then authenticates as it. This is the only path that should ever make a
      * profile "active" - picking a profile in the UI should never silently keep whatever

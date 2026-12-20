@@ -17,7 +17,9 @@ import androidx.media3.ui.PlayerView
 import io.github.rt993.firetvjellyfin.R
 import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.ui.login.LoginActivity
-import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
+import io.github.rt993.firetvjellyfin.ui.home.openHomeAsLastProfile
+// Profile picker disabled - see openHomeAsLastProfile.
+// import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
 import io.github.rt993.firetvjellyfin.util.StartupTrace
 import io.github.rt993.firetvjellyfin.util.createLoader
@@ -109,14 +111,16 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
 
     private fun proceed() {
         if (isFinishing) return
-        val destination = if (JellyfinClientHolder.hasAnyProfiles()) {
-            ProfileSelectActivity::class.java
-        } else {
-            LoginActivity::class.java
-        }
-        startActivity(Intent(this, destination).putExtra(EXTRA_FROM_SPLASH, true))
-        fadeToNextScreen()
-        finish()
+        // Profile picker disabled: straight to Home as the last-used profile (or Login if none).
+        openHomeAsLastProfile()
+        // val destination = if (JellyfinClientHolder.hasAnyProfiles()) {
+        //     ProfileSelectActivity::class.java
+        // } else {
+        //     LoginActivity::class.java
+        // }
+        // startActivity(Intent(this, destination).putExtra(EXTRA_FROM_SPLASH, true))
+        // fadeToNextScreen()
+        // finish()
     }
 
     override fun onDestroy() {

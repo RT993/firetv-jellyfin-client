@@ -12,8 +12,10 @@ import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.ui.details.ItemDetailsActivity
 import io.github.rt993.firetvjellyfin.ui.library.LibraryGridActivity
 import io.github.rt993.firetvjellyfin.ui.playback.PlaybackActivity
-import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
+// Profile picker disabled - see openHomeAsLastProfile.
+// import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
 import io.github.rt993.firetvjellyfin.ui.profile.ServerListActivity
+import io.github.rt993.firetvjellyfin.ui.login.LoginActivity
 import io.github.rt993.firetvjellyfin.ui.splash.SplashActivity
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
 import kotlinx.coroutines.launch
@@ -115,7 +117,14 @@ class HomeActivity : ComponentActivity() {
 
     private fun logOut() {
         JellyfinClientHolder.signOut()
-        startActivity(Intent(this, ProfileSelectActivity::class.java).putExtra(SplashActivity.EXTRA_FROM_SPLASH, true))
+        // Profile picker disabled: open the sign-in step for this server instead, so someone can
+        // sign in. (Plain Login would skip itself straight back to Home, since profiles exist.)
+        startActivity(
+            Intent(this, LoginActivity::class.java)
+                .putExtra(LoginActivity.EXTRA_MODE, LoginActivity.MODE_ADD_PROFILE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+        // startActivity(Intent(this, ProfileSelectActivity::class.java).putExtra(SplashActivity.EXTRA_FROM_SPLASH, true))
         fadeToNextScreen()
         finish()
     }
