@@ -33,14 +33,17 @@ fun Context.createLoader(): ComposeView = ComposeView(this).apply {
 /** How long one full loop of [LiquidLoader] takes. */
 const val LIQUID_LOADER_CYCLE_MS = 1600
 
+/** The loader's electric blue, sampled from the brightest point of the reference image's glow. */
+val LiquidLoaderBlue = Color(0xFF32A6F9)
+
 /**
- * A white "liquid" loader matching the splash: three tapered arcs of liquid chase each other
+ * An electric-blue "liquid" loader in the splash's style: three tapered arcs of liquid chase each other
  * round a ring, each stretching and shrinking as it goes, with a rounded head thinning to a
  * point, and flicking off small droplets that fly outward and vanish. Loops every
  * [LIQUID_LOADER_CYCLE_MS].
  */
 @Composable
-fun LiquidLoader(modifier: Modifier = Modifier, color: Color = Color.White, size: Dp = 72.dp) {
+fun LiquidLoader(modifier: Modifier = Modifier, color: Color = LiquidLoaderBlue, size: Dp = 72.dp) {
     val phase by rememberInfiniteTransition(label = "liquid-loader").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -55,7 +58,7 @@ fun LiquidLoader(modifier: Modifier = Modifier, color: Color = Color.White, size
  * rendered on its own; the phase is only read while drawing, so each frame just redraws.
  */
 @Composable
-fun LiquidLoaderFrame(phase: () -> Float, modifier: Modifier = Modifier, color: Color = Color.White, size: Dp = 72.dp) {
+fun LiquidLoaderFrame(phase: () -> Float, modifier: Modifier = Modifier, color: Color = LiquidLoaderBlue, size: Dp = 72.dp) {
     Canvas(modifier.size(size)) { drawLiquidLoader(phase(), color) }
 }
 
