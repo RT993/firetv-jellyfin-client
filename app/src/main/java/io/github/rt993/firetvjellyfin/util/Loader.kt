@@ -13,11 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.rt993.firetvjellyfin.R
+import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -25,49 +27,78 @@ import kotlin.math.sin
  * while the stream loads. Add the returned view to a container.
  */
 fun Context.createLoader(): ComposeView = ComposeView(this).apply {
-    setContent { CometSpinner() }
+    setContent { LiquidLoader() }
+}
+
+/** How long one full loop of [LiquidLoader] takes. */
+const val LIQUID_LOADER_CYCLE_MS = 1600
+
+/**
+ * A white "liquid" loader matching the splash: three tapered arcs of liquid chase each other
+ * round a ring, each stretching and shrinking as it goes, with a rounded head thinning to a
+ * point, and flicking off small droplets that fly outward and vanish. Loops every
+ * [LIQUID_LOADER_CYCLE_MS].
+ */
+@Composable
+fun LiquidLoader(modifier: Modifier = Modifier, color: Color = Color.White, size: Dp = 72.dp) {
+    val phase by rememberInfiniteTransition(label = "liquid-loader").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(LIQUID_LOADER_CYCLE_MS, easing = LinearEasing)),
+        label = "liquid-loader-phase",
+    )
+    LiquidLoaderFrame(phase = { phase }, modifier = modifier, color = color, size = size)
 }
 
 /**
- * A comet: a bright head with a trail of smaller, fainter dots behind it, orbiting once every
- * [cycleMillis]. A Compose port of the CSS comet spinner, drawn on a canvas instead of with
- * box-shadows.
+ * One frame of [LiquidLoader] at [phase] (0 to 1 through a loop). Split out so a frame can be
+ * rendered on its own; the phase is only read while drawing, so each frame just redraws.
  */
 @Composable
-fun CometSpinner(
-    modifier: Modifier = Modifier,
-    color: Color = colorResource(R.color.loader_color),
-    cycleMillis: Int = 1700,
-) {
-    val angle by rememberInfiniteTransition(label = "comet").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(cycleMillis, easing = LinearEasing)),
-        label = "comet-angle",
-    )
-    Canvas(modifier.size(64.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        // Sized so the head stays inside the box at the top of its orbit.
-        val orbit = size.minDimension * 0.38f
-        val headRadius = size.minDimension * 0.1f
-        for ((lagDegrees, scale, alpha) in TRAIL) {
-            // 0 degrees is 12 o'clock; the trail sits behind the head, so it is subtracted.
-            val radians = Math.toRadians((angle - lagDegrees - 90f).toDouble())
-            val position = Offset(
-                x = center.x + orbit * cos(radians).toFloat(),
-                y = center.y + orbit * sin(radians).toFloat(),
+fun LiquidLoaderFrame(phase: () -> Float, modifier: Modifier = Modifier, color: Color = Color.White, size: Dp = 72.dp) {
+    Canvas(modifier.size(size)) { drawLiquidLoader(phase(), color) }
+}
+
+private const val ARCS = 3
+private const val SEGMENTS = 26
+private const val DROPLETS_PER_ARC = 2
+private const val DROPLET_LIFE = 0.35f // as a fraction of the loop
+
+private fun DrawScope.drawLiquidLoader(p: Float, color: Color) {
+    val unit = size.minDimension
+    val center = Offset(size.width / 2f, size.height / 2f)
+    val ring = unit * 0.36f
+    val head = unit * 0.05f
+    val tail = unit * 0.008f
+
+    for (i in 0 until ARCS) {
+        val offset = i / ARCS.toFloat()
+
+        // Arc i: its head angle (in turns) and its length, which breathes as it goes round.
+        fun headAt(t: Float) = t + offset + 0.05f * sin(2 * PI * (t + offset)).toFloat()
+        val lengthTurns = 0.14f + 0.14f * (0.5f + 0.5f * sin(2 * PI * (p * 2 + offset)).toFloat())
+
+        val headTurns = headAt(p)
+        for (s in 0 until SEGMENTS) {
+            val f = s / (SEGMENTS - 1f) // 0 at the head, 1 at the tail
+            val angle = (headTurns - f * lengthTurns) * 2 * PI - PI / 2
+            val radius = head * (1 - f).pow(0.6f) + tail
+            drawCircle(color, radius, Offset(center.x + ring * cos(angle).toFloat(), center.y + ring * sin(angle).toFloat()))
+        }
+
+        // Droplets flicked off the head, flying outward along the ring and shrinking away.
+        for (k in 0 until DROPLETS_PER_ARC) {
+            val born = (offset + k / DROPLETS_PER_ARC.toFloat() + 0.13f) % 1f
+            val age = ((p - born) % 1f + 1f) % 1f
+            if (age > DROPLET_LIFE) continue
+            val a = age / DROPLET_LIFE
+            val angle = (headAt(born) + 0.07f * a) * 2 * PI - PI / 2
+            val distance = ring + unit * 0.13f * a
+            drawCircle(
+                color,
+                unit * 0.026f * (1 - a),
+                Offset(center.x + distance * cos(angle).toFloat(), center.y + distance * sin(angle).toFloat()),
             )
-            drawCircle(color = color.copy(alpha = alpha), radius = headRadius * scale, center = position)
         }
     }
 }
-
-// (degrees behind the head, size relative to the head, opacity) - the head comes first.
-private val TRAIL = listOf(
-    Triple(0f, 1f, 1f),
-    Triple(10f, 0.85f, 0.7f),
-    Triple(20f, 0.7f, 0.5f),
-    Triple(30f, 0.6f, 0.34f),
-    Triple(42f, 0.5f, 0.2f),
-    Triple(56f, 0.4f, 0.1f),
-)
