@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Dp
@@ -33,24 +34,33 @@ fun Context.createLoader(): ComposeView = ComposeView(this).apply {
 /** How long one full loop of [LiquidLoader] takes. */
 const val LIQUID_LOADER_CYCLE_MS = 1600
 
-/** The loader's electric blue, sampled from the brightest point of the reference image's glow. */
-val LiquidLoaderBlue = Color(0xFF32A6F9)
+/**
+ * The loader's shading, from the reference image's blues: each arc runs from a deep blue at its
+ * head to the image's dark navy-blue at its tail.
+ */
+val LiquidLoaderHead = Color(0xFF2A86D6)
+val LiquidLoaderTail = Color(0xFF0A3A6E)
 
 /**
- * An electric-blue "liquid" loader in the splash's style: three tapered arcs of liquid chase each other
+ * A shaded blue "liquid" loader in the splash's style: three tapered arcs of liquid chase each other
  * round a ring, each stretching and shrinking as it goes, with a rounded head thinning to a
  * point, and flicking off small droplets that fly outward and vanish. Loops every
  * [LIQUID_LOADER_CYCLE_MS].
  */
 @Composable
-fun LiquidLoader(modifier: Modifier = Modifier, color: Color = LiquidLoaderBlue, size: Dp = 72.dp) {
+fun LiquidLoader(
+    modifier: Modifier = Modifier,
+    color: Color = LiquidLoaderHead,
+    tailColor: Color = LiquidLoaderTail,
+    size: Dp = 72.dp,
+) {
     val phase by rememberInfiniteTransition(label = "liquid-loader").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(animation = tween(LIQUID_LOADER_CYCLE_MS, easing = LinearEasing)),
         label = "liquid-loader-phase",
     )
-    LiquidLoaderFrame(phase = { phase }, modifier = modifier, color = color, size = size)
+    LiquidLoaderFrame(phase = { phase }, modifier = modifier, color = color, tailColor = tailColor, size = size)
 }
 
 /**
@@ -58,8 +68,14 @@ fun LiquidLoader(modifier: Modifier = Modifier, color: Color = LiquidLoaderBlue,
  * rendered on its own; the phase is only read while drawing, so each frame just redraws.
  */
 @Composable
-fun LiquidLoaderFrame(phase: () -> Float, modifier: Modifier = Modifier, color: Color = LiquidLoaderBlue, size: Dp = 72.dp) {
-    Canvas(modifier.size(size)) { drawLiquidLoader(phase(), color) }
+fun LiquidLoaderFrame(
+    phase: () -> Float,
+    modifier: Modifier = Modifier,
+    color: Color = LiquidLoaderHead,
+    tailColor: Color = LiquidLoaderTail,
+    size: Dp = 72.dp,
+) {
+    Canvas(modifier.size(size)) { drawLiquidLoader(phase(), color, tailColor) }
 }
 
 private const val ARCS = 3
@@ -67,7 +83,7 @@ private const val SEGMENTS = 26
 private const val DROPLETS_PER_ARC = 2
 private const val DROPLET_LIFE = 0.35f // as a fraction of the loop
 
-private fun DrawScope.drawLiquidLoader(p: Float, color: Color) {
+private fun DrawScope.drawLiquidLoader(p: Float, color: Color, tailColor: Color) {
     val unit = size.minDimension
     val center = Offset(size.width / 2f, size.height / 2f)
     val ring = unit * 0.36f
@@ -82,11 +98,16 @@ private fun DrawScope.drawLiquidLoader(p: Float, color: Color) {
         val lengthTurns = 0.14f + 0.14f * (0.5f + 0.5f * sin(2 * PI * (p * 2 + offset)).toFloat())
 
         val headTurns = headAt(p)
-        for (s in 0 until SEGMENTS) {
+        // Drawn tail first, so the brighter head sits on top where segments overlap.
+        for (s in SEGMENTS - 1 downTo 0) {
             val f = s / (SEGMENTS - 1f) // 0 at the head, 1 at the tail
             val angle = (headTurns - f * lengthTurns) * 2 * PI - PI / 2
             val radius = head * (1 - f).pow(0.6f) + tail
-            drawCircle(color, radius, Offset(center.x + ring * cos(angle).toFloat(), center.y + ring * sin(angle).toFloat()))
+            drawCircle(
+                lerp(color, tailColor, f),
+                radius,
+                Offset(center.x + ring * cos(angle).toFloat(), center.y + ring * sin(angle).toFloat()),
+            )
         }
 
         // Droplets flicked off the head, flying outward along the ring and shrinking away.
