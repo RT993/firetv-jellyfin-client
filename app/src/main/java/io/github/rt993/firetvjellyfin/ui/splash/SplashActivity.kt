@@ -2,13 +2,18 @@ package io.github.rt993.firetvjellyfin.ui.splash
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.widget.FrameLayout
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import io.github.rt993.firetvjellyfin.R
 import io.github.rt993.firetvjellyfin.data.JellyfinClientHolder
 import io.github.rt993.firetvjellyfin.ui.login.LoginActivity
@@ -20,29 +25,59 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Launcher activity: plays the "signal lock" wordmark reveal ([SplashReveal]), then hands off to the profile
- * picker (if at least one profile has ever been saved) or Login for first-time setup - the
- * routing LoginActivity used to do on its own onCreate. The picker shows every time, regardless of
- * whether a session happens to already be pre-warmed - see [JellyfinClientHolder.hasAnyProfiles].
+ * Launcher activity: plays the intro video (res/raw/splash_intro.mp4, the TREEHOUSE masked-heading
+ * reveal), then hands off to the profile picker (if at least one profile has ever been saved) or
+ * Login for first-time setup - the routing LoginActivity used to do on its own onCreate. The
+ * picker shows every time, regardless of whether a session happens to already be pre-warmed - see
+ * [JellyfinClientHolder.hasAnyProfiles].
+ *
+ * The video is a convenience, never a gate: if it fails to play or stalls, the splash moves on
+ * anyway, at the latest after [INTRO_SAFETY_TIMEOUT_MS].
  */
 class SplashActivity : FragmentActivity(R.layout.activity_splash) {
 
     private var prefetchJob: Job? = null
     private lateinit var loadingSpinner: FrameLayout
+    private var player: ExoPlayer? = null
+    private var introDone = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val introSafetyTimeout = Runnable { onIntroFinished() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefetchJob = JellyfinClientHolder.prefetchHome()
         loadingSpinner = findViewById(R.id.splash_loading)
         loadingSpinner.addView(createLoader())
-        val wordmark = getString(R.string.app_logo).uppercase()
-        findViewById<ComposeView>(R.id.splash_logo).setContent {
-            SplashReveal(
-                wordmark = wordmark,
-                fontFamily = FontFamily(Font(R.font.royalty_criminals)),
-                onFinished = ::proceedWhenHomeReady,
-            )
-        }
+        playIntro(findViewById(R.id.splash_video))
+    }
+
+    private fun playIntro(view: PlayerView) {
+        val exoPlayer = ExoPlayer.Builder(this).build().also { player = it }
+        view.player = exoPlayer
+        exoPlayer.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) onIntroFinished()
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                Log.w(TAG, "Intro video failed (${error.errorCodeName}); skipping it", error)
+                onIntroFinished()
+            }
+        })
+        exoPlayer.setMediaItem(MediaItem.fromUri("android.resource://$packageName/${R.raw.splash_intro}"))
+        exoPlayer.volume = 0f
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+        handler.postDelayed(introSafetyTimeout, INTRO_SAFETY_TIMEOUT_MS)
+    }
+
+    /** Called once, when the video ends, fails, or the safety timeout fires - whichever is first. */
+    private fun onIntroFinished() {
+        if (introDone) return
+        introDone = true
+        handler.removeCallbacks(introSafetyTimeout)
+        // The player holds its last frame, so the finished logo stays up while Home data loads.
+        proceedWhenHomeReady()
     }
 
     /**
@@ -75,12 +110,23 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
         finish()
     }
 
+    override fun onDestroy() {
+        handler.removeCallbacks(introSafetyTimeout)
+        player?.release()
+        player = null
+        super.onDestroy()
+    }
+
     companion object {
         // A cached/stale launcher shortcut can hold a direct reference to LoginActivity, skipping
         // this intro entirely - LoginActivity checks for this extra and, if it's missing, forwards
         // to Splash itself instead of showing the login step straight away.
         const val EXTRA_FROM_SPLASH = "from_splash"
 
+        private const val TAG = "SplashActivity"
         private const val PREFETCH_TIMEOUT_MS = 10_000L
+
+        // The intro is 3.6 s; this only matters if the video stalls or never starts.
+        private const val INTRO_SAFETY_TIMEOUT_MS = 8_000L
     }
 }

@@ -7,4 +7,6 @@
     <color name="text_secondary">#B0B8C0</color>
     <color name="login_error">#FF8080</color>
     <color name="loader_color">#36D7B7</color>
+    <!-- The splash video's own background, so the screen matches it before the first frame. -->
+    <color name="splash_background">#0B0D12</color>
 </resources>

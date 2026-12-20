@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background_dark">
+    android:background="@color/splash_background">
 
-    <!-- The "signal lock" wordmark reveal (SplashReveal.kt). It paints its own charcoal background
-         across the screen; the spinner and version label below sit on top of it. -->
-    <androidx.compose.ui.platform.ComposeView
-        android:id="@+id/splash_logo"
+    <!-- The intro video (res/raw/splash_intro.mp4). TextureView so it composites with the views on
+         top of it, and the shutter is the video's own background colour, so nothing flashes black
+         before the first frame. -->
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/splash_video"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        app:resize_mode="zoom"
+        app:shutter_background_color="@color/splash_background"
+        app:surface_type="texture_view"
+        app:use_controller="false" />
 
     <!-- Shown only if the home prefetch hasn't finished by the time the intro ends. -->
     <FrameLayout
