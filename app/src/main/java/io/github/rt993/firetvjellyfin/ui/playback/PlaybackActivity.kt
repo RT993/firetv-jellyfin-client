@@ -141,8 +141,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var subtitleText: TextView
     private lateinit var positionLabel: TextView
     private lateinit var durationLabel: TextView
-    private lateinit var progressTrack: View
-    private lateinit var progressFill: View
+    private lateinit var progressBar: LiquidProgressBar
     private lateinit var btnRewind: View
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnForward: View
@@ -203,8 +202,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         subtitleText = findViewById(R.id.playback_subtitle)
         positionLabel = findViewById(R.id.playback_position)
         durationLabel = findViewById(R.id.playback_duration)
-        progressTrack = findViewById(R.id.playback_progress_track)
-        progressFill = findViewById(R.id.playback_progress_fill)
+        progressBar = findViewById(R.id.playback_progress)
         btnRewind = findViewById(R.id.btn_rewind)
         btnPlayPause = findViewById(R.id.btn_play_pause)
         btnForward = findViewById(R.id.btn_forward)
@@ -374,6 +372,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                progressBar.isPlaying = isPlaying
                 btnPlayPause.setImageResource(if (isPlaying) R.drawable.ic_playback_pause else R.drawable.ic_hero_play)
                 btnPlayPause.contentDescription =
                     getString(if (isPlaying) R.string.playback_pause else R.string.playback_play)
@@ -708,12 +707,10 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         positionLabel.text = formatTime(position)
         durationLabel.text = formatTime(duration)
 
-        val trackWidth = progressTrack.width
-        if (trackWidth > 0) {
-            val fraction = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-            progressFill.layoutParams = progressFill.layoutParams.apply { width = (trackWidth * fraction).toInt() }
-            progressFill.requestLayout()
-        }
+        progressBar.setProgress(
+            position.toFloat() / duration.toFloat(),
+            exoPlayer.bufferedPosition.toFloat() / duration.toFloat(),
+        )
 
         updateSkipIntroVisibility(position)
         updateSkipRecapVisibility(position)

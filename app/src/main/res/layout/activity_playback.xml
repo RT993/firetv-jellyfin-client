@@ -171,49 +171,18 @@
                     android:textSize="16sp"
                     tools:text="1:12" />
 
-                <FrameLayout
+                <!-- The liquid scrubber (see LiquidProgressBar). Taller than the row needs, so the
+                     droplets it throws have room; the negative margins keep the row's height. -->
+                <io.github.rt993.firetvjellyfin.ui.playback.LiquidProgressBar
+                    android:id="@+id/playback_progress"
                     android:layout_width="0dp"
-                    android:layout_height="16dp"
+                    android:layout_height="32dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:paddingStart="5dp"
-                    android:paddingEnd="5dp"
-                    android:clipChildren="false"
-                    android:clipToPadding="false">
-
-                    <View
-                        android:id="@+id/playback_progress_track"
-                        android:layout_width="match_parent"
-                        android:layout_height="3dp"
-                        android:layout_gravity="center_vertical"
-                        android:background="@drawable/glass_track_bg" />
-
-                    <FrameLayout
-                        android:id="@+id/playback_progress_fill"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_gravity="start"
-                        android:clipChildren="false"
-                        android:clipToPadding="false"
-                        tools:layout_width="80dp">
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:background="@drawable/glass_track_fill_bg" />
-
-                        <View
-                            android:layout_width="10dp"
-                            android:layout_height="10dp"
-                            android:layout_gravity="end|center_vertical"
-                            android:layout_marginEnd="-5dp"
-                            android:background="@drawable/glass_progress_thumb_bg" />
-
-                    </FrameLayout>
-
-                </FrameLayout>
+                    android:layout_marginStart="12dp"
+                    android:layout_marginTop="-8dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginBottom="-8dp"
+                    android:importantForAccessibility="no" />
 
                 <TextView
                     android:id="@+id/playback_duration"
