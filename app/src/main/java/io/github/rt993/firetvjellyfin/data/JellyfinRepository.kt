@@ -3,7 +3,13 @@ package io.github.rt993.firetvjellyfin.data
 import io.github.rt993.firetvjellyfin.data.local.CachedItem
 import io.github.rt993.firetvjellyfin.data.local.CachedUserView
 import io.github.rt993.firetvjellyfin.data.local.JellyfinDao
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.jellyfin.sdk.api.client.ApiClient
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
 import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
 import org.jellyfin.sdk.api.client.extensions.imageApi
@@ -43,6 +49,9 @@ import org.jellyfin.sdk.model.api.request.GetNextUpRequest
 import org.jellyfin.sdk.model.api.request.GetResumeItemsRequest
 import org.jellyfin.sdk.model.api.request.GetSeasonsRequest
 import io.github.rt993.firetvjellyfin.playback.buildDeviceProfile
+
+/** A segment from the Intro Skipper plugin's own API, in milliseconds. */
+data class PluginSegment(val startMs: Long, val endMs: Long)
 
 // How long a cached list/item is trusted before re-asking the server - a real network fetch still
 // happens at least once every 30 minutes per key, it's just skipped for repeat visits inside that
@@ -289,6 +298,52 @@ class JellyfinRepository(
      * a fixed "last N seconds of the file" window.
      */
     suspend fun getOutroSegment(itemId: UUID): MediaSegmentDto? = getSegment(itemId, MediaSegmentType.OUTRO)
+
+    /**
+     * The Intro Skipper plugin's own segment data, as a fallback for servers where it doesn't
+     * feed Jellyfin's Media Segments (older plugin versions, or the library's segment provider
+     * not switched on). Keys are the plugin's names: "Introduction", "Credits", "Recap",
+     * "Preview". Empty if the plugin isn't installed or has nothing for this episode.
+     */
+    suspend fun getIntroSkipperSegments(itemId: UUID): Map<String, PluginSegment> = withContext(Dispatchers.IO) {
+        val base = api.baseUrl?.trimEnd('/') ?: return@withContext emptyMap()
+        val token = api.accessToken ?: return@withContext emptyMap()
+        val id = itemId.toString().replace("-", "")
+        fun fetch(path: String): String? {
+            val request = Request.Builder().url("$base$path").header("X-Emby-Token", token).build()
+            return pluginHttp.newCall(request).execute().use { response ->
+                if (response.isSuccessful) response.body?.string() else null
+            }
+        }
+        fun parse(obj: JSONObject): PluginSegment? {
+            if (obj.has("Valid") && !obj.optBoolean("Valid", true)) return null
+            val start = obj.optDouble("IntroStart", obj.optDouble("Start", Double.NaN))
+            val end = obj.optDouble("IntroEnd", obj.optDouble("End", Double.NaN))
+            if (start.isNaN() || end.isNaN() || end <= start) return null
+            return PluginSegment((start * 1000).toLong(), (end * 1000).toLong())
+        }
+        // Current plugin: every type at once.
+        runCatching { fetch("/Episode/$id/IntroSkipperSegments") }.getOrNull()?.let { body ->
+            val json = runCatching { JSONObject(body) }.getOrNull() ?: return@let
+            val result = LinkedHashMap<String, PluginSegment>()
+            for (key in json.keys()) {
+                (json.opt(key) as? JSONObject)?.let(::parse)?.let { result[key] = it }
+            }
+            if (result.isNotEmpty()) return@withContext result
+        }
+        // Older plugin versions: the intro only.
+        runCatching { fetch("/Episode/$id/IntroTimestamps") }.getOrNull()?.let { body ->
+            runCatching { JSONObject(body) }.getOrNull()?.let(::parse)?.let { return@withContext mapOf("Introduction" to it) }
+        }
+        emptyMap()
+    }
+
+    private val pluginHttp by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build()
+    }
 
     private suspend fun getSegment(itemId: UUID, type: MediaSegmentType): MediaSegmentDto? {
         val request = api.mediaSegmentsApi.getItemSegments(

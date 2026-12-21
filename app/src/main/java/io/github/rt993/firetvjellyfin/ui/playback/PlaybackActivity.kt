@@ -262,6 +262,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             val introDeferred = async { runCatching { repo.getIntroSegment(resolvedItemId) }.getOrNull() }
             val recapDeferred = async { runCatching { repo.getRecapSegment(resolvedItemId) }.getOrNull() }
             val outroDeferred = async { runCatching { repo.getOutroSegment(resolvedItemId) }.getOrNull() }
+            val pluginDeferred = async { runCatching { repo.getIntroSkipperSegments(resolvedItemId) }.getOrDefault(emptyMap()) }
 
             // The server only applies our audioStreamIndex/subtitleStreamIndex overrides when
             // mediaSourceId names an actual media source of the item (see JellyfinRepository.
@@ -307,9 +308,18 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             // Only the item's own logo: an episode's title is its episode name, which a series logo would replace.
             item?.takeIf { it.imageTags?.containsKey(ImageType.LOGO) == true }
                 ?.let { showTitleLogo(repo.buildImageUrl(it.id, imageType = ImageType.LOGO, maxWidth = 800)) }
-            introSegment = serverIntro ?: item?.let { chapterSegment(it, INTRO_CHAPTER) }
-            recapSegment = serverRecap ?: item?.let { chapterSegment(it, RECAP_CHAPTER) }
-            outroSegment = serverOutro ?: item?.let { chapterSegment(it, OUTRO_CHAPTER) }
+            // Jellyfin's Media Segments first, then the Intro Skipper plugin's own API, then the
+            // file's chapter names.
+            val plugin = pluginDeferred.await()
+            fun pluginSegment(key: String) = plugin[key]?.let { Segment(it.startMs, it.endMs) }
+            introSegment = serverIntro ?: pluginSegment("Introduction") ?: item?.let { chapterSegment(it, INTRO_CHAPTER) }
+            recapSegment = serverRecap ?: pluginSegment("Recap") ?: item?.let { chapterSegment(it, RECAP_CHAPTER) }
+            outroSegment = serverOutro ?: pluginSegment("Credits") ?: item?.let { chapterSegment(it, OUTRO_CHAPTER) }
+            Log.i(
+                TAG,
+                "Segments for $resolvedItemId: intro=$introSegment (server=${serverIntro != null}, " +
+                    "plugin=${plugin.keys}), recap=$recapSegment, outro=$outroSegment, chapters=${item?.chapters?.size ?: 0}",
+            )
             if (item?.type == BaseItemKind.EPISODE) {
                 nextEpisode = runCatching { repo.getNextEpisode(resolvedUserId, item) }.getOrNull()
                 btnNextEpisode.visibility = if (nextEpisode != null) View.VISIBLE else View.GONE
@@ -762,19 +772,17 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     }
 
     /**
-     * Shows the Up Next prompt, with a live countdown, once playback enters the outro/credits
-     * window - preferring the server's tagged OUTRO segment (exact start/end of the credits) and
-     * falling back to a fixed "last [UP_NEXT_THRESHOLD_MS] of the file" guess when the server
-     * hasn't tagged one, the same "only if a plugin populated it" caveat as Skip Intro/Skip Recap.
-     * Auto-starts the next episode the moment the countdown reaches zero, so with a real OUTRO
-     * segment the user never has to sit through the actual credits unless they want to - the
-     * STATE_ENDED listener (see onPlaybackStateChanged) remains as a fallback for the no-segment
-     * case, where this same condition and that one land at the same instant anyway.
+     * Shows the Up Next prompt with a [UP_NEXT_COUNTDOWN_MS] (10 s) countdown, then starts the
+     * next episode. It appears when the credits start - the tagged OUTRO segment (server or Intro
+     * Skipper), or, with none, [UP_NEXT_COUNTDOWN_MS] before the end of the file. The countdown
+     * follows the playback position, so pausing pauses it. The STATE_ENDED listener (see
+     * onPlaybackStateChanged) stays as a fallback for files shorter than the window.
      */
     private fun updateUpNextVisibility(positionMs: Long, durationMs: Long) {
         val next = nextEpisode ?: return
-        val triggerAtMs = outroSegment?.startMs ?: (durationMs - UP_NEXT_THRESHOLD_MS)
-        val autoPlayAtMs = outroSegment?.endMs ?: durationMs
+        val endMs = outroSegment?.endMs?.coerceAtMost(durationMs) ?: durationMs
+        val triggerAtMs = outroSegment?.startMs ?: (durationMs - UP_NEXT_COUNTDOWN_MS)
+        val autoPlayAtMs = (triggerAtMs + UP_NEXT_COUNTDOWN_MS).coerceAtMost(endMs)
 
         if (positionMs in triggerAtMs until autoPlayAtMs) {
             if (upNextOverlay.visibility != View.VISIBLE) {
@@ -782,7 +790,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
                 upNextOverlay.visibility = View.VISIBLE
                 btnUpNextPlay.requestFocus()
             }
-            val secondsLeft = (autoPlayAtMs - positionMs) / 1000L
+            val secondsLeft = ((autoPlayAtMs - positionMs + 999) / 1000L)
             upNextCountdown.text = getString(R.string.playback_up_next_countdown_format, secondsLeft)
         } else {
             upNextOverlay.visibility = View.GONE
@@ -1002,6 +1010,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         // adding another 30s each time rather than escalating indefinitely.
         private val SEEK_INCREMENT_TIERS_MS = longArrayOf(10_000L, 20_000L, 30_000L)
         private const val SEEK_STREAK_TIMEOUT_MS = 1500L
-        private const val UP_NEXT_THRESHOLD_MS = 30_000L
+        private const val UP_NEXT_COUNTDOWN_MS = 10_000L
     }
 }
