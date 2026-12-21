@@ -328,7 +328,7 @@
                         android:layout_height="24dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_playback_audio"
-                        android:tint="@color/text_primary" />
+                        android:tint="@color/liquid_blue" />
 
                 </LinearLayout>
 
