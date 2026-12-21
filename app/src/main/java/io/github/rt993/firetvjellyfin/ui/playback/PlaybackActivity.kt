@@ -1,5 +1,7 @@
 package io.github.rt993.firetvjellyfin.ui.playback
 
+import io.github.rt993.firetvjellyfin.ui.theme.resumeTicks
+import io.github.rt993.firetvjellyfin.ui.theme.formatResumeTime
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -1046,11 +1048,29 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         panel.open()
     }
 
-    /** Starts [episode] from the Episodes panel, resuming it if it was part-watched. */
+    /** Starts [episode] from the Episodes panel - asking Resume or Start over if it was part-watched. */
     private fun playEpisode(episode: BaseItemDto) {
         if (nextEpisodeStarted) return
+        val resumeTicks = episode.resumeTicks()
+        if (resumeTicks <= 0L) {
+            startEpisode(episode, 0L)
+            return
+        }
+        val dialog = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(episode.name.orEmpty())
+            .setItems(
+                arrayOf(
+                    getString(R.string.resume_from_format, formatResumeTime(resumeTicks)),
+                    getString(R.string.start_over),
+                ),
+            ) { _, which -> startEpisode(episode, if (which == 0) resumeTicks else 0L) }
+            .create()
+        dialog.show()
+    }
+
+    private fun startEpisode(episode: BaseItemDto, resumeTicks: Long) {
+        if (nextEpisodeStarted) return
         nextEpisodeStarted = true
-        val resumeTicks = episode.userData?.takeIf { !it.played }?.playbackPositionTicks ?: 0L
         startActivity(
             Intent(this, PlaybackActivity::class.java)
                 .putExtra(EXTRA_ITEM_ID, episode.id.toString())

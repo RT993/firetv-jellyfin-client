@@ -97,4 +97,9 @@
     <string name="delete_done">Deleted %1$s</string>
     <string name="delete_failed">Couldn\'t delete: %1$s</string>
     <string name="delete_not_allowed">Your Jellyfin account isn\'t allowed to delete media. Turn on \"Allow media deletion\" for your user in the Jellyfin dashboard.</string>
+    <!-- Resume or start over -->
+    <string name="resume_from_format">Resume from %1$s</string>
+    <string name="resume_short_format">Resume %1$s</string>
+    <string name="start_over">Start from the beginning</string>
+    <string name="start_over_short">Start over</string>
 </resources>

@@ -1,5 +1,7 @@
 package io.github.rt993.firetvjellyfin.ui.home
 
+import io.github.rt993.firetvjellyfin.ui.theme.resumeTicks
+import io.github.rt993.firetvjellyfin.ui.theme.ResumeChoiceDialog
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.foundation.Canvas
@@ -187,7 +189,7 @@ fun HomeScreen(
     repository: JellyfinRepository,
     userId: UUID,
     onOpenDetails: (BaseItemDto) -> Unit,
-    onPlay: (BaseItemDto) -> Unit,
+    onPlay: (item: BaseItemDto, startPositionTicks: Long) -> Unit,
     onOpenLibrary: (BaseItemDto) -> Unit,
     onShowAccountInfo: () -> Unit,
     onLogout: () -> Unit,
@@ -275,6 +277,7 @@ fun HomeScreen(
 
     // Menu (≡) on a card offers to delete it from the server.
     var pendingDelete by remember { mutableStateOf<BaseItemDto?>(null) }
+    var resumeChoice by remember { mutableStateOf<BaseItemDto?>(null) }
     var deleting by remember { mutableStateOf(false) }
     val deleteScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -319,7 +322,10 @@ fun HomeScreen(
                                 height = heroHeight,
                                 firstFocusRequester = heroFocusRequester,
                                 navBarFocusRequester = navBarFocusRequester,
-                                onPlay = onPlay,
+                                onPlay = { item ->
+                                    // Part-watched: ask whether to resume or start again.
+                                    if (item.resumeTicks() > 0L) resumeChoice = item else onPlay(item, 0L)
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(heroHeight)
@@ -399,6 +405,15 @@ fun HomeScreen(
             }
             // Over everything, but it's only drawing: it takes no focus or input.
             if (christmas) Snowfall(Modifier.fillMaxSize())
+
+            resumeChoice?.let { item ->
+                ResumeChoiceDialog(
+                    item = item,
+                    onResume = { resumeChoice = null; onPlay(item, item.resumeTicks()) },
+                    onStartOver = { resumeChoice = null; onPlay(item, 0L) },
+                    onDismiss = { resumeChoice = null },
+                )
+            }
 
             pendingDelete?.let { target ->
                 DeleteItemDialog(

@@ -42,12 +42,12 @@ class ItemDetailsActivity : ComponentActivity() {
         }
     }
 
-    private fun openPlayback(item: BaseItemDto) {
+    private fun openPlayback(item: BaseItemDto, startPositionTicks: Long) {
         startActivity(
             Intent(this, PlaybackActivity::class.java)
                 .putExtra(PlaybackActivity.EXTRA_ITEM_ID, item.id.toString())
                 .putExtra(PlaybackActivity.EXTRA_ITEM_NAME, item.name)
-                .putExtra(PlaybackActivity.EXTRA_START_POSITION_TICKS, item.userData?.playbackPositionTicks ?: 0L),
+                .putExtra(PlaybackActivity.EXTRA_START_POSITION_TICKS, startPositionTicks),
         )
         fadeToNextScreen()
     }

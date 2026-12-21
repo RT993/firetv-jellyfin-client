@@ -1,5 +1,8 @@
 package io.github.rt993.firetvjellyfin.ui.details
 
+import io.github.rt993.firetvjellyfin.ui.theme.resumeTicks
+import io.github.rt993.firetvjellyfin.ui.theme.formatResumeTime
+import io.github.rt993.firetvjellyfin.ui.theme.ResumeChoiceDialog
 import io.github.rt993.firetvjellyfin.ui.theme.onMenuKey
 import io.github.rt993.firetvjellyfin.ui.theme.deleteFailureMessage
 import io.github.rt993.firetvjellyfin.ui.theme.DeleteItemDialog
@@ -114,7 +117,7 @@ fun DetailsScreen(
     repository: JellyfinRepository,
     userId: UUID,
     itemId: UUID,
-    onPlay: (BaseItemDto) -> Unit,
+    onPlay: (item: BaseItemDto, startPositionTicks: Long) -> Unit,
     onOpenDetails: (BaseItemDto) -> Unit,
     onDeleted: () -> Unit = {},
 ) {
@@ -200,6 +203,7 @@ fun DetailsScreen(
 
     // Menu (≡) anywhere on this page offers to delete what it's showing; afterwards the page closes.
     var confirmDelete by remember { mutableStateOf(false) }
+    var resumeChoice by remember { mutableStateOf<BaseItemDto?>(null) }
     var deleting by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
@@ -218,7 +222,7 @@ fun DetailsScreen(
                     repository = repository,
                     playTarget = playTarget,
                     isFavorite = isFavorite,
-                    onPlay = { playTarget?.let(onPlay) },
+                    onPlay = { fromStart -> playTarget?.let { onPlay(it, if (fromStart) 0L else it.resumeTicks()) } },
                     onToggleFavorite = {
                         val newValue = !isFavorite
                         isFavorite = newValue
@@ -236,7 +240,9 @@ fun DetailsScreen(
                         userId = userId,
                         series = currentItem,
                         seasons = seasons,
-                        onPlayEpisode = onPlay,
+                        onPlayEpisode = { episode ->
+                            if (episode.resumeTicks() > 0L) resumeChoice = episode else onPlay(episode, 0L)
+                        },
                         modifier = Modifier.fillMaxWidth().height(260.dp),
                     )
                 }
@@ -249,6 +255,15 @@ fun DetailsScreen(
                         modifier = Modifier.fillMaxWidth().height(260.dp),
                     )
                 }
+            }
+
+            resumeChoice?.let { episode ->
+                ResumeChoiceDialog(
+                    item = episode,
+                    onResume = { resumeChoice = null; onPlay(episode, episode.resumeTicks()) },
+                    onStartOver = { resumeChoice = null; onPlay(episode, 0L) },
+                    onDismiss = { resumeChoice = null },
+                )
             }
 
             if (confirmDelete) {
@@ -345,7 +360,7 @@ private fun DetailsInfoPanel(
     repository: JellyfinRepository,
     playTarget: BaseItemDto?,
     isFavorite: Boolean,
-    onPlay: () -> Unit,
+    onPlay: (fromStart: Boolean) -> Unit,
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -370,7 +385,7 @@ private fun DetailsMetadata(
     repository: JellyfinRepository,
     playTarget: BaseItemDto?,
     isFavorite: Boolean,
-    onPlay: () -> Unit,
+    onPlay: (fromStart: Boolean) -> Unit,
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -424,16 +439,31 @@ private fun DetailsMetadata(
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (playTarget != null) {
-                val isResume = (playTarget.userData?.playbackPositionTicks ?: 0L) > 0L
+                val resumeTicks = playTarget.resumeTicks()
+                val isResume = resumeTicks > 0L
                 Button(
-                    onClick = onPlay,
+                    onClick = { onPlay(false) },
                     colors = ButtonDefaults.colors(containerColor = GlassContainerActive, contentColor = TreeHouseTextPrimary),
                     border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, GlassBorder), shape = GlassShape)),
                     shape = ButtonDefaults.shape(shape = GlassShape),
                 ) {
                     Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_hero_play), contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (isResume) R.string.details_resume else R.string.details_play))
+                    Text(
+                        if (isResume) stringResource(R.string.resume_short_format, formatResumeTime(resumeTicks))
+                        else stringResource(R.string.details_play),
+                    )
+                }
+                // Part-watched: starting again is one press away, right next to Resume.
+                if (isResume) {
+                    Button(
+                        onClick = { onPlay(true) },
+                        colors = ButtonDefaults.colors(containerColor = GlassContainer, contentColor = TreeHouseTextPrimary),
+                        border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, GlassBorder), shape = GlassShape)),
+                        shape = ButtonDefaults.shape(shape = GlassShape),
+                    ) {
+                        Text(stringResource(R.string.start_over_short))
+                    }
                 }
             }
             // A Box Set is a grouping of other titles, not a title of its own to favorite - its

@@ -74,7 +74,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     /** A series has no single video to play - route it to the season/episode picker instead. */
-    private fun openPlaybackOrDetails(item: BaseItemDto) {
+    private fun openPlaybackOrDetails(item: BaseItemDto, startPositionTicks: Long) {
         if (item.type == BaseItemKind.SERIES) {
             openDetails(item)
             return
@@ -83,7 +83,7 @@ class HomeActivity : ComponentActivity() {
             Intent(this, PlaybackActivity::class.java)
                 .putExtra(PlaybackActivity.EXTRA_ITEM_ID, item.id.toString())
                 .putExtra(PlaybackActivity.EXTRA_ITEM_NAME, item.name)
-                .putExtra(PlaybackActivity.EXTRA_START_POSITION_TICKS, item.userData?.playbackPositionTicks ?: 0L),
+                .putExtra(PlaybackActivity.EXTRA_START_POSITION_TICKS, startPositionTicks),
         )
         fadeToNextScreen()
     }
