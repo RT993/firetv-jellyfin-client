@@ -219,8 +219,16 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         infoOverview = findViewById(R.id.info_overview)
         infoCast = findViewById(R.id.info_cast)
 
-        btnRewind.setOnClickListener { handleSeekPress(-1) }
-        btnForward.setOnClickListener { handleSeekPress(1) }
+        val rewindIcon = findViewById<LiquidSkipIcon>(R.id.skip_icon_rewind).apply { direction = -1 }
+        val forwardIcon = findViewById<LiquidSkipIcon>(R.id.skip_icon_forward)
+        btnRewind.setOnClickListener {
+            rewindIcon.spin()
+            handleSeekPress(-1)
+        }
+        btnForward.setOnClickListener {
+            forwardIcon.spin()
+            handleSeekPress(1)
+        }
         btnPlayPause.setOnClickListener { togglePlayPause() }
         btnNextEpisode.setOnClickListener { playNextEpisodeIfAvailable() }
         btnAudioTrack.setOnClickListener { showTrackPopup() }
