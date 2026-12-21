@@ -17,8 +17,12 @@ import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
  * With no saved profile it opens Login instead: onboarding, or with [currentServerOnly] (after
  * switching to a server that has no saved profile yet) the add-profile step for that server.
  * Clears the back stack, so Back from Home exits the app as before.
+ *
+ * With [keepCaller] (used by the splash) the caller stays underneath Home instead, when Home is
+ * opened: the splash is the task's root with clearTaskOnLaunch, so opening the app from the
+ * launcher always returns to it and replays the intro. Back from Home closes the whole task.
  */
-fun Activity.openHomeAsLastProfile(currentServerOnly: Boolean = false) {
+fun Activity.openHomeAsLastProfile(currentServerOnly: Boolean = false, keepCaller: Boolean = false) {
     val profile = if (currentServerOnly) {
         JellyfinClientHolder.lastUsedProfileOnCurrentServer()
     } else {
@@ -33,6 +37,11 @@ fun Activity.openHomeAsLastProfile(currentServerOnly: Boolean = false) {
             Intent(this, LoginActivity::class.java).putExtra(LoginActivity.EXTRA_MODE, LoginActivity.MODE_ADD_PROFILE)
         else ->
             Intent(this, LoginActivity::class.java).putExtra(SplashActivity.EXTRA_FROM_SPLASH, true)
+    }
+    if (keepCaller && profile != null) {
+        startActivity(next)
+        fadeToNextScreen()
+        return
     }
     startActivity(next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     fadeToNextScreen()

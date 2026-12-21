@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import io.github.rt993.firetvjellyfin.R
@@ -39,9 +40,14 @@ class HomeActivity : ComponentActivity() {
         if (repository == null || userId == null) {
             Log.e(TAG, "Missing session (repository=$repository, userId=$userIdString)")
             Toast.makeText(this, "Not signed in", Toast.LENGTH_LONG).show()
-            finish()
+            finishAffinity()
             return
         }
+
+        // The splash sits underneath Home (so the launcher can replay it): Back from Home closes
+        // the whole app, splash included, rather than revealing it. Registered before setContent,
+        // so any Back handling inside the Compose screen still takes priority.
+        onBackPressedDispatcher.addCallback(this) { finishAffinity() }
 
         setContent {
             HomeScreen(

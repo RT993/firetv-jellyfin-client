@@ -28,11 +28,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Launcher activity: plays the intro video (res/raw/splash_intro.mp4: a white liquid splash that
- * ends on the TREEHOUSE wordmark), then hands off to the profile picker (if at least one profile has ever been saved) or
- * Login for first-time setup - the routing LoginActivity used to do on its own onCreate. The
- * picker shows every time, regardless of whether a session happens to already be pre-warmed - see
- * [JellyfinClientHolder.hasAnyProfiles].
+ * Launcher activity: plays the intro video (res/raw/splash_intro.mp4: a blue liquid splash that
+ * ends on the TREEHOUSE wordmark), then opens Home as the last-used profile (the profile picker is
+ * disabled), or Login for first-time setup.
+ *
+ * The splash stays underneath Home as the task's root, and the manifest gives it
+ * clearTaskOnLaunch: opening the app from the launcher while it's still in memory clears
+ * everything above the splash and comes back here, so the intro replays every time (see
+ * [onRestart]). Without this, Fire OS just brought the old Home screen back and skipped the intro.
  *
  * The video is a convenience, never a gate: if it fails to play or stalls, the splash moves on
  * anyway, at the latest after [INTRO_SAFETY_TIMEOUT_MS].
@@ -55,6 +58,23 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
         loadingSpinner = findViewById(R.id.splash_loading)
         prefetchJob = JellyfinClientHolder.prefetchHome()
         StartupTrace.mark("splash onCreate done")
+    }
+
+    /** Back here from the launcher (Home was cleared off the top): play the intro again. */
+    override fun onRestart() {
+        super.onRestart()
+        introDone = false
+        loadingSpinner.visibility = View.GONE
+        if (player == null) playIntro(findViewById(R.id.splash_video))
+        prefetchJob = JellyfinClientHolder.prefetchHome()
+    }
+
+    /** Home covers the splash while the app is in use: don't keep a video decoder around for it. */
+    override fun onStop() {
+        super.onStop()
+        handler.removeCallbacks(introSafetyTimeout)
+        player?.release()
+        player = null
     }
 
     private fun playIntro(view: PlayerView) {
@@ -112,7 +132,7 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
     private fun proceed() {
         if (isFinishing) return
         // Profile picker disabled: straight to Home as the last-used profile (or Login if none).
-        openHomeAsLastProfile()
+        openHomeAsLastProfile(keepCaller = true)
         // val destination = if (JellyfinClientHolder.hasAnyProfiles()) {
         //     ProfileSelectActivity::class.java
         // } else {
