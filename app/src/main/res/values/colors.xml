@@ -8,4 +8,6 @@
     <color name="login_error">#FF8080</color>
     <!-- The splash video's own background, so the screen matches it before the first frame. -->
     <color name="splash_background">#0B0D12</color>
+    <!-- The liquid splash/loader blue, for the player's accent icons. -->
+    <color name="liquid_blue">#FF2A86D6</color>
 </resources>

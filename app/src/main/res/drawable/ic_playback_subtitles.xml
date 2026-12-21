@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Subtitles: a speech bubble with two lines of caption cut out of it. Tinted in the layout. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path android:fillColor="@color/text_primary" android:pathData="M19,4H5c-1.11,0 -2,0.9 -2,2v12c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM11,11H9.5v-0.5h-2v3h2V13H11v1c0,0.55 -0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h2c0.55,0 1,0.45 1,1v1zM18,11h-1.5v-0.5h-2v3h2V13H18v1c0,0.55 -0.45,1 -1,1h-2c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h2c0.55,0 1,0.45 1,1v1z" />
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M90,38 H422 A90,90 0 0 1 512,128 V330 A90,90 0 0 1 422,420 H330 L280,462 Q256,482 232,462 L182,420 H90 A90,90 0 0 1 0,330 V128 A90,90 0 0 1 90,38 Z M90,194 H292 A26,26 0 0 1 292,246 H90 A26,26 0 0 1 90,194 Z M394,194 H420 A26,26 0 0 1 420,246 H394 A26,26 0 0 1 394,194 Z M92,290 A26,26 0 1 1 92,342 A26,26 0 1 1 92,290 Z M194,290 H238 A26,26 0 0 1 238,342 H194 A26,26 0 0 1 194,290 Z M338,290 H420 A26,26 0 0 1 420,342 H338 A26,26 0 0 1 338,290 Z" />
 </vector>
