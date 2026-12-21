@@ -2,11 +2,15 @@ package io.github.rt993.firetvjellyfin.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.mutableIntStateOf
 
 /**
  * The choices on the Settings page, saved on the device. Read wherever they apply (the player,
  * Home, the splash) - each read goes straight to SharedPreferences, so a change takes effect the
  * next time it's needed with nothing to restart. [init] runs once from the Application.
+ *
+ * Every read also reads [changes], a Compose snapshot counter bumped on every write, so a screen
+ * showing a setting (the Settings page's pills) redraws the moment it changes.
  */
 object AppSettings {
 
@@ -26,16 +30,20 @@ object AppSettings {
     enum class SeasonalMode { AUTOMATIC, OFF, ON }
 
     private lateinit var prefs: SharedPreferences
+    private val changes = mutableIntStateOf(0)
 
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
     }
 
-    private fun string(key: String, default: String?): String? =
-        if (::prefs.isInitialized) prefs.getString(key, default) else default
+    private fun string(key: String, default: String?): String? {
+        changes.intValue // subscribe Compose readers to changes
+        return if (::prefs.isInitialized) prefs.getString(key, default) else default
+    }
 
     private fun put(key: String, value: String?) {
         if (::prefs.isInitialized) prefs.edit().putString(key, value).apply()
+        changes.intValue++
     }
 
     private inline fun <reified E : Enum<E>> enumValue(key: String, default: E): E =

@@ -63,9 +63,8 @@ private val PillGlass = Color(0x1AFFFFFF)
  */
 @Composable
 fun SettingsScreen(installedVersion: String) {
-    // Re-read after each change so the pills show what's saved.
-    var revision by remember { mutableStateOf(0) }
-    fun changed() { revision++ }
+    // AppSettings reads are Compose state, so each pill redraws as soon as its setting changes.
+    fun changed() = Unit
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
 
@@ -75,7 +74,6 @@ fun SettingsScreen(installedVersion: String) {
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF16202B), TreeHouseBackground))),
         ) {
-            @Suppress("UNUSED_EXPRESSION") revision
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = 56.dp, vertical = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
