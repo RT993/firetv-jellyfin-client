@@ -1,5 +1,8 @@
 package io.github.rt993.firetvjellyfin.ui.home
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.foundation.Canvas
 import io.github.rt993.firetvjellyfin.ui.theme.itemMenu
 import io.github.rt993.firetvjellyfin.ui.theme.deleteFailureMessage
 import io.github.rt993.firetvjellyfin.ui.theme.LocalItemMenu
@@ -114,10 +117,8 @@ import org.jellyfin.sdk.model.api.ImageType
 private const val POSTER_ASPECT_RATIO = 2f / 3f
 private const val SPOTLIGHT_ASPECT_RATIO = 16f / 9f
 
-// A frosted glass pill bar - not a literal WebGL "gooey" blob-morph (see React Bits' GooeyNav,
-// a raw shader with no DOM/JS equivalent here): one accent-colored pill slides smoothly between
-// items to track whichever one has D-pad focus, standing in for the droplet-particle morph with
-// a single animated shape instead of hundreds of simulated blobs. The frame itself is a plain
+// A frosted glass bar whose focus highlight is a blob of the splash's blue liquid (see
+// LiquidNavHighlight.kt) that stretches between items and wobbles as it settles. The frame itself is a plain
 // translucent fill plus a 1px highlight border, not a real backdrop blur - see this app's other
 // "glass" surfaces for why (RenderEffect needs API 31+, well above this app's target hardware).
 private val NAV_BAR_CORNER = RoundedCornerShape(999.dp)
@@ -125,10 +126,6 @@ private val NAV_BAR_FRAME_PADDING = 8.dp
 private val NAV_BAR_ITEM_PADDING_H = 20.dp
 private val NAV_BAR_ITEM_PADDING_V = 12.dp
 private const val NAV_BAR_FRAME_ALPHA = 0.45f
-private const val NAV_PILL_ALPHA_TOP = 0.32f
-private const val NAV_PILL_ALPHA_BOTTOM = 0.1f
-private const val NAV_PILL_BORDER_ALPHA = 0.5f
-private const val NAV_PILL_ANIMATION_MS = 260
 
 // A safe-zone margin so the nav bar and hero backdrop don't land flush against the physical top
 // of the screen - many TVs overscan (crop) a few percent off every edge, which was cutting off
@@ -577,10 +574,9 @@ private fun ServerRackIcon(health: ServerHealth, modifier: Modifier = Modifier) 
 
 /**
  * A frosted-glass pill bar fixed across the top of the screen - Home, one item per library, then
- * Account pushed to the far end. A single accent-colored pill behind the Row (not a background on
- * each item) animates its x-offset/width to match whichever item currently has D-pad focus, the
- * same "one shape slides to the active item" idea React Bits' GooeyNav uses, just without the
- * literal droplet-particle blob simulation that needs WebGL - see [itemBounds] below.
+ * Account pushed to the far end. A single liquid highlight behind the Row (not a background on
+ * each item) springs to whichever item currently has D-pad focus - see [itemBounds] below and
+ * LiquidNavHighlight.kt.
  */
 @Composable
 private fun TopNavBar(
@@ -613,26 +609,31 @@ private fun TopNavBar(
             .focusGroup()
             .padding(NAV_BAR_FRAME_PADDING),
     ) {
-        itemBounds[focusedIndex]?.let { (xPx, widthPx) ->
-            val animX by animateDpAsState(with(density) { xPx.toDp() }, tween(NAV_PILL_ANIMATION_MS), label = "navPillX")
-            val animWidth by animateDpAsState(with(density) { widthPx.toDp() }, tween(NAV_PILL_ANIMATION_MS), label = "navPillWidth")
-            Box(
-                Modifier
-                    .offset(x = animX)
-                    .width(animWidth)
-                    .height(with(density) { rowHeightPx.toDp() })
-                    // A flat low-alpha fill still reads as "solid color, just dimmer" - a vertical
-                    // gradient sheen (brighter at the top, fading out toward the bottom) plus a
-                    // thin bright rim border is what actually reads as glass rather than tinted
-                    // plastic, the same highlight-and-edge cue the nav bar's own frosted frame uses.
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(TreeHouseAccent.copy(alpha = NAV_PILL_ALPHA_TOP), TreeHouseAccent.copy(alpha = NAV_PILL_ALPHA_BOTTOM)),
-                        ),
-                        NAV_BAR_CORNER,
-                    )
-                    .border(1.dp, Color.White.copy(alpha = NAV_PILL_BORDER_ALPHA), NAV_BAR_CORNER),
-            )
+        // The highlight: a blob of the splash's blue liquid that stretches to whichever item has
+        // focus and wobbles as it settles (LiquidNavHighlight.kt). Stepped only while it moves;
+        // the frame counter is read inside the draw block, so only this layer redraws.
+        val motion = remember { LiquidNavMotion() }
+        var frame by remember { mutableLongStateOf(0L) }
+        val target = itemBounds[focusedIndex]
+        LaunchedEffect(target, rowHeightPx) {
+            val (xPx, widthPx) = target ?: return@LaunchedEffect
+            if (rowHeightPx <= 0f) return@LaunchedEffect
+            motion.moveTo(xPx, xPx + widthPx, rowHeightPx)
+            var last = withFrameNanos { it }
+            frame++
+            while (motion.isMoving) {
+                val now = withFrameNanos { it }
+                motion.step((now - last) / 1_000_000_000f)
+                last = now
+                frame++
+            }
+            frame++
+        }
+        if (target != null && rowHeightPx > 0f) {
+            Canvas(Modifier.fillMaxWidth().height(with(density) { rowHeightPx.toDp() })) {
+                @Suppress("UNUSED_EXPRESSION") frame
+                drawLiquidNavHighlight(motion)
+            }
         }
         Row(
             modifier = Modifier
