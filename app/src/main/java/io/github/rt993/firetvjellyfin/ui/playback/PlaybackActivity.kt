@@ -28,12 +28,12 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.text.Cue
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
-import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -136,6 +136,23 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var aspectContainer: AspectRatioFrameLayout
     private lateinit var playerSurface: SurfaceView
     private lateinit var subtitleView: SubtitleView
+    private val sideloadedSubtitles = SideloadedSubtitles()
+    private var activeSubtitles: SideloadedSubtitles.Track? = null
+    private var shownCues: List<Cue> = emptyList()
+    private var subtitleGeneration = 0
+    private var authHeader: String = ""
+    private val subtitleRunnable = object : Runnable {
+        override fun run() {
+            val track = activeSubtitles ?: return
+            val positionUs = (player?.currentPosition ?: return) * 1000L
+            val cues = track.cuesAt(positionUs)
+            if (cues != shownCues) {
+                shownCues = cues
+                subtitleView.setCues(cues)
+            }
+            uiHandler.postDelayed(this, SUBTITLE_TICK_MS)
+        }
+    }
     private lateinit var controls: View
     private lateinit var titleText: TextView
     private lateinit var subtitleText: TextView
@@ -378,7 +395,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         // header the SDK itself sends on every one of its own requests, as a default header on
         // ExoPlayer's HTTP data source, covers every request in the chain instead of just the first
         // - sideloaded subtitle fetches included, since they share this same data source factory.
-        val authHeader = AuthorizationHeaderBuilder.buildHeader(
+        authHeader = AuthorizationHeaderBuilder.buildHeader(
             api.clientInfo.name,
             api.clientInfo.version,
             api.deviceInfo.id,
@@ -396,15 +413,16 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         val mediaSourceFactory = DefaultMediaSourceFactory(this).setDataSourceFactory(httpDataSourceFactory)
 
         val exoPlayer = ExoPlayer.Builder(this).setMediaSourceFactory(mediaSourceFactory).build().also { player = it }
+        // Subtitles are shown by SideloadedSubtitles, never by ExoPlayer: otherwise a text track
+        // embedded in a direct-played file could show up on its own, on top of ours.
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
         exoPlayer.setVideoSurfaceView(playerSurface)
         exoPlayer.addListener(object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width == 0 || videoSize.height == 0) return
                 aspectContainer.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height)
-            }
-
-            override fun onCues(cueGroup: CueGroup) {
-                subtitleView.setCues(cueGroup.cues)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -440,6 +458,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         val startPositionMs = if (startPositionTicks > 0) startPositionTicks / 10_000L else 0L
         setMediaItemAndPrepare(startPositionMs)
         exoPlayer.playWhenReady = true
+        applySubtitles()
 
         reportPlaybackStart(startPositionMs * 10_000L)
         uiHandler.post(progressRunnable)
@@ -517,22 +536,50 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
      */
     private fun setMediaItemAndPrepare(startPositionMs: Long) {
         val exoPlayer = player ?: return
-        val itemBuilder = MediaItem.Builder().setUri(currentStreamUrl)
-        subtitleConfigurationFor(currentSubtitleStreamIndex)?.let { itemBuilder.setSubtitleConfigurations(listOf(it)) }
-        exoPlayer.setMediaItem(itemBuilder.build(), startPositionMs)
+        // No subtitle on the media item - see SideloadedSubtitles for why.
+        exoPlayer.setMediaItem(MediaItem.fromUri(currentStreamUrl), startPositionMs)
         exoPlayer.prepare()
     }
 
-    /** Null if [index] is null, isn't a subtitle stream, or has no external delivery URL (see DeviceProfileFactory). */
-    private fun subtitleConfigurationFor(index: Int?): MediaItem.SubtitleConfiguration? {
+    /** The URL and format of subtitle stream [index], or null if it has no external delivery URL (see DeviceProfileFactory). */
+    private fun subtitleSourceFor(index: Int?): Pair<String, String>? {
         val resolvedApi = api ?: return null
         val stream = index?.let { i -> mediaStreams.firstOrNull { it.type == MediaStreamType.SUBTITLE && it.index == i } }
         val deliveryUrl = stream?.deliveryUrl ?: return null
-        return MediaItem.SubtitleConfiguration.Builder(resolveJellyfinUrl(resolvedApi, deliveryUrl).toUri())
-            .setMimeType(subtitleMimeType(stream, deliveryUrl))
-            .setLanguage(stream.language)
-            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-            .build()
+        return resolveJellyfinUrl(resolvedApi, deliveryUrl) to subtitleMimeType(stream, deliveryUrl)
+    }
+
+    /**
+     * Shows the subtitle in [currentSubtitleStreamIndex] (or none), without touching the video:
+     * it's downloaded in the background while playback carries on, then drawn by position.
+     */
+    private fun applySubtitles() {
+        val generation = ++subtitleGeneration
+        activeSubtitles = null
+        uiHandler.removeCallbacks(subtitleRunnable)
+        shownCues = emptyList()
+        subtitleView.setCues(emptyList())
+        val (url, mimeType) = subtitleSourceFor(currentSubtitleStreamIndex) ?: return
+        fun show(track: SideloadedSubtitles.Track) {
+            activeSubtitles = track
+            uiHandler.post(subtitleRunnable)
+        }
+        sideloadedSubtitles.cached(url)?.let { return show(it) }
+        Toast.makeText(this, R.string.playback_subtitles_loading, Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val started = SystemClock.uptimeMillis()
+            runCatching { sideloadedSubtitles.load(url, authHeader, mimeType) }
+                .onSuccess { track ->
+                    Log.i(TAG, "Subtitles loaded in ${SystemClock.uptimeMillis() - started}ms")
+                    if (generation == subtitleGeneration) show(track)
+                }
+                .onFailure {
+                    Log.e(TAG, "Subtitle load failed ($url)", it)
+                    if (generation == subtitleGeneration) {
+                        Toast.makeText(this@PlaybackActivity, R.string.playback_subtitles_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+        }
     }
 
     /**
@@ -607,7 +654,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private fun selectSubtitleTrack(stream: MediaStream?) {
         val exoPlayer = player ?: return
         currentSubtitleStreamIndex = stream?.index
-        setMediaItemAndPrepare(exoPlayer.currentPosition)
+        applySubtitles()
     }
 
     /**
@@ -1058,6 +1105,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         private const val HIDE_DELAY_MS = 4000L
         private const val PROGRESS_UPDATE_MS = 500L
         private const val SUBTITLE_FETCH_TIMEOUT_MS = 120_000
+        private const val SUBTITLE_TICK_MS = 100L
 
         // Chapter names are free text from whoever made the file, so these match loosely. "Opening
         // Credits" counts as an intro, not an outro, which is why the outro pattern excludes it.

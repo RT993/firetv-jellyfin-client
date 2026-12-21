@@ -82,4 +82,6 @@
     <string name="playback_audio_track">Audio</string>
     <string name="playback_subtitle_track">Subtitles</string>
     <string name="playback_subtitles_off">Off</string>
+    <string name="playback_subtitles_loading">Loading subtitles…</string>
+    <string name="playback_subtitles_failed">Couldn\'t load subtitles</string>
 </resources>
