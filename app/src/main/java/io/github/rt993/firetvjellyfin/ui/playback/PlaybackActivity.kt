@@ -29,6 +29,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.text.Cue
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -212,6 +213,18 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         aspectContainer = findViewById(R.id.player_aspect_container)
         playerSurface = findViewById(R.id.player_surface)
         subtitleView = findViewById(R.id.player_subtitles)
+        // White text on a faint shade (25% black) instead of the default solid black box, with a
+        // soft shadow to keep it readable over bright scenes.
+        subtitleView.setStyle(
+            CaptionStyleCompat(
+                Color.WHITE,
+                SUBTITLE_BACKGROUND,
+                Color.TRANSPARENT,
+                CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+                0xCC000000.toInt(),
+                null,
+            ),
+        )
         controls = findViewById(R.id.playback_controls)
         controls.visibility = View.GONE // revealed once the first frame is ready - see onFirstReady()
         loadingSpinner = findViewById(R.id.playback_loading)
@@ -1121,6 +1134,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         private const val PROGRESS_UPDATE_MS = 500L
         private const val SUBTITLE_FETCH_TIMEOUT_MS = 120_000
         private const val SUBTITLE_TICK_MS = 100L
+        private const val SUBTITLE_BACKGROUND = 0x40000000
 
         // Chapter names are free text from whoever made the file, so these match loosely. "Opening
         // Credits" counts as an intro, not an outro, which is why the outro pattern excludes it.
