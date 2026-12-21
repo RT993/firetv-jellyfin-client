@@ -62,6 +62,7 @@ class HomeActivity : ComponentActivity() {
                 hasMultipleServers = JellyfinClientHolder.savedServers().size > 1,
                 onScanLibrary = ::scanLibrary,
                 onOpenSettings = ::openSettings,
+                onExit = ::finishAffinity,
             )
         }
     }

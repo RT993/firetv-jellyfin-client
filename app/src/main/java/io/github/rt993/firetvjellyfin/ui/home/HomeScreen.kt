@@ -1,5 +1,7 @@
 package io.github.rt993.firetvjellyfin.ui.home
 
+import io.github.rt993.firetvjellyfin.ui.theme.ExitConfirmDialog
+import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.rt993.firetvjellyfin.ui.theme.resumeTicks
 import io.github.rt993.firetvjellyfin.ui.theme.ResumeChoiceDialog
@@ -198,6 +200,7 @@ fun HomeScreen(
     hasMultipleServers: Boolean,
     onScanLibrary: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onExit: () -> Unit = {},
 ) {
     var state by remember { mutableStateOf(HomeUiState()) }
     LaunchedEffect(userId) {
@@ -285,6 +288,7 @@ fun HomeScreen(
     // Menu (≡) on a card offers to delete it from the server.
     var pendingDelete by remember { mutableStateOf<BaseItemDto?>(null) }
     var resumeChoice by remember { mutableStateOf<BaseItemDto?>(null) }
+    var confirmExit by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val deleteScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -413,6 +417,14 @@ fun HomeScreen(
             }
             // Over everything, but it's only drawing: it takes no focus or input.
             if (christmas) Snowfall(Modifier.fillMaxSize())
+
+            // Back on Home: close the Account menu if it's open, otherwise ask before leaving.
+            BackHandler {
+                if (showAccountMenu) showAccountMenu = false else confirmExit = true
+            }
+            if (confirmExit) {
+                ExitConfirmDialog(onExit = { confirmExit = false; onExit() }, onStay = { confirmExit = false })
+            }
 
             resumeChoice?.let { item ->
                 ResumeChoiceDialog(

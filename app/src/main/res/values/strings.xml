@@ -141,4 +141,7 @@
     <string name="skip_recap_auto_done">Skipped the recap</string>
     <string name="delete_after_title">Finished. Delete from server?</string>
     <string name="delete_keep">Keep</string>
+    <string name="exit_title">Exit TreeHouse?</string>
+    <string name="exit_stay">Stay</string>
+    <string name="exit_confirm">Exit</string>
 </resources>
