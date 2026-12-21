@@ -172,6 +172,12 @@ fun DetailsScreen(
         seasons = seasonsDeferred.await()
         boxSetMovies = boxSetMoviesDeferred.await()
         playTarget = playTargetDeferred.await()
+        // Get the subtitles ready while the details are on screen, so turning them on in the
+        // player (or a default subtitle) doesn't wait for the server to extract them.
+        playTarget?.let { target ->
+            runCatching { repository.prefetchSubtitles(userId, target) }
+                .onFailure { Log.w(TAG, "Subtitle prefetch failed", it) }
+        }
     }
 
     val currentItem = item

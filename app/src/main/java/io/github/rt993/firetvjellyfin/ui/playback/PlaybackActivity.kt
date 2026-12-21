@@ -136,7 +136,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var aspectContainer: AspectRatioFrameLayout
     private lateinit var playerSurface: SurfaceView
     private lateinit var subtitleView: SubtitleView
-    private val sideloadedSubtitles = SideloadedSubtitles()
     private var activeSubtitles: SideloadedSubtitles.Track? = null
     private var shownCues: List<Cue> = emptyList()
     private var subtitleGeneration = 0
@@ -459,6 +458,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         setMediaItemAndPrepare(startPositionMs)
         exoPlayer.playWhenReady = true
         applySubtitles()
+        prefetchOtherSubtitles()
 
         reportPlaybackStart(startPositionMs * 10_000L)
         uiHandler.post(progressRunnable)
@@ -541,12 +541,27 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         exoPlayer.prepare()
     }
 
-    /** The URL and format of subtitle stream [index], or null if it has no external delivery URL (see DeviceProfileFactory). */
-    private fun subtitleSourceFor(index: Int?): Pair<String, String>? {
+    /** Where to get subtitle stream [index], or null if it has no external delivery URL (see DeviceProfileFactory). */
+    private fun subtitleSourceFor(index: Int?): SideloadedSubtitles.Source? {
         val resolvedApi = api ?: return null
+        val resolvedItemId = itemId ?: return null
         val stream = index?.let { i -> mediaStreams.firstOrNull { it.type == MediaStreamType.SUBTITLE && it.index == i } }
         val deliveryUrl = stream?.deliveryUrl ?: return null
-        return resolveJellyfinUrl(resolvedApi, deliveryUrl) to subtitleMimeType(stream, deliveryUrl)
+        return SideloadedSubtitles.Source(
+            key = SideloadedSubtitles.key(resolvedItemId.toString(), stream.index),
+            url = resolveJellyfinUrl(resolvedApi, deliveryUrl),
+            headers = mapOf("Authorization" to authHeader),
+            mimeType = subtitleMimeType(stream, deliveryUrl),
+        )
+    }
+
+    /** Fetches every other text subtitle in the background, so switching to one is instant. */
+    private fun prefetchOtherSubtitles() {
+        val others = mediaStreams
+            .filter { it.type == MediaStreamType.SUBTITLE && it.isTextSubtitleStream && it.index != currentSubtitleStreamIndex }
+            .sortedBy { it.index }
+            .mapNotNull { subtitleSourceFor(it.index) }
+        SideloadedSubtitles.prefetch(others)
     }
 
     /**
@@ -559,22 +574,22 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         uiHandler.removeCallbacks(subtitleRunnable)
         shownCues = emptyList()
         subtitleView.setCues(emptyList())
-        val (url, mimeType) = subtitleSourceFor(currentSubtitleStreamIndex) ?: return
+        val source = subtitleSourceFor(currentSubtitleStreamIndex) ?: return
         fun show(track: SideloadedSubtitles.Track) {
             activeSubtitles = track
             uiHandler.post(subtitleRunnable)
         }
-        sideloadedSubtitles.cached(url)?.let { return show(it) }
+        SideloadedSubtitles.cached(source.key)?.let { return show(it) }
         Toast.makeText(this, R.string.playback_subtitles_loading, Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             val started = SystemClock.uptimeMillis()
-            runCatching { sideloadedSubtitles.load(url, authHeader, mimeType) }
+            runCatching { SideloadedSubtitles.load(source) }
                 .onSuccess { track ->
                     Log.i(TAG, "Subtitles loaded in ${SystemClock.uptimeMillis() - started}ms")
                     if (generation == subtitleGeneration) show(track)
                 }
                 .onFailure {
-                    Log.e(TAG, "Subtitle load failed ($url)", it)
+                    Log.e(TAG, "Subtitle load failed (${source.key})", it)
                     if (generation == subtitleGeneration) {
                         Toast.makeText(this@PlaybackActivity, R.string.playback_subtitles_failed, Toast.LENGTH_SHORT).show()
                     }

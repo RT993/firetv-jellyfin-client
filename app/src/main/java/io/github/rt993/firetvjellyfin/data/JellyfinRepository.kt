@@ -3,6 +3,7 @@ package io.github.rt993.firetvjellyfin.data
 import io.github.rt993.firetvjellyfin.data.local.CachedItem
 import io.github.rt993.firetvjellyfin.data.local.CachedUserView
 import io.github.rt993.firetvjellyfin.data.local.JellyfinDao
+import io.github.rt993.firetvjellyfin.ui.playback.SideloadedSubtitles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -351,6 +352,32 @@ class JellyfinRepository(
             runCatching { JSONObject(body) }.getOrNull()?.let(::parse)?.let { return@withContext mapOf("Introduction" to it) }
         }
         emptyMap()
+    }
+
+    /**
+     * Starts downloading [item]'s text subtitles in the background (see SideloadedSubtitles), so
+     * they're ready by the time it plays. The first request also makes Jellyfin extract every
+     * embedded subtitle from the file in one pass, which is the slow part. Default track first.
+     */
+    suspend fun prefetchSubtitles(userId: UUID, item: BaseItemDto) {
+        val withStreams = if (item.mediaStreams != null) item else getItem(userId, item.id) ?: return
+        val base = api.baseUrl?.trimEnd('/') ?: return
+        val token = api.accessToken ?: return
+        val id = withStreams.id.toString().replace("-", "")
+        val sourceId = withStreams.mediaSources?.firstOrNull()?.id ?: id
+        val streams = withStreams.mediaStreams.orEmpty()
+            .filter { it.type == org.jellyfin.sdk.model.api.MediaStreamType.SUBTITLE && it.isTextSubtitleStream }
+            .sortedWith(compareByDescending<org.jellyfin.sdk.model.api.MediaStream> { it.isDefault }.thenByDescending { it.isForced }.thenBy { it.index })
+        val sources = streams.map { stream ->
+            val mime = SideloadedSubtitles.mimeTypeForCodec(stream.codec)
+            SideloadedSubtitles.Source(
+                key = SideloadedSubtitles.key(id, stream.index),
+                url = "$base/Videos/$id/$sourceId/Subtitles/${stream.index}/0/Stream.${SideloadedSubtitles.extensionFor(mime)}",
+                headers = mapOf("X-Emby-Token" to token),
+                mimeType = mime,
+            )
+        }
+        SideloadedSubtitles.prefetch(sources)
     }
 
     private val pluginHttp by lazy {

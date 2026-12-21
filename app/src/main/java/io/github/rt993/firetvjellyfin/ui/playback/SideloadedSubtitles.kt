@@ -1,5 +1,6 @@
 package io.github.rt993.firetvjellyfin.ui.playback
 
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
@@ -10,8 +11,12 @@ import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.text.ssa.SsaParser
 import androidx.media3.extractor.text.subrip.SubripParser
 import androidx.media3.extractor.text.webvtt.WebvttParser
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -22,11 +27,18 @@ import java.util.concurrent.TimeUnit
  * Attaching a subtitle URL to the media item means re-preparing the whole stream, and ExoPlayer
  * then won't play until the subtitle file has fully arrived. For a subtitle embedded in the video
  * file, Jellyfin has to extract it from the container first, which on a big file takes a long
- * time - so turning subtitles on looked like endless buffering. Here the file is downloaded in the
+ * time - so turning subtitles on looked like endless buffering. Here files are downloaded in the
  * background while the video keeps playing, parsed once, and the cues are looked up by position.
+ *
+ * App-wide, so downloads can start before playback does: the Details screen [prefetch]es the
+ * subtitles of what's about to play (which also makes Jellyfin extract them all, in one pass),
+ * and the player picks them up from here. Keyed by item and subtitle stream index.
  */
 @OptIn(UnstableApi::class)
-class SideloadedSubtitles {
+object SideloadedSubtitles {
+
+    private const val TAG = "SideloadedSubtitles"
+    private const val PREFETCH_LIMIT = 12
 
     /** One parsed subtitle file: cues in start order, times in microseconds. */
     class Track(private val cues: List<CuesWithTiming>) {
@@ -37,7 +49,7 @@ class SideloadedSubtitles {
             if (cues.isEmpty()) return emptyList()
             // Usually the position only moves forward a little, so start near the last match.
             if (lastIndex >= cues.size || cues[lastIndex].startTimeUs > positionUs) lastIndex = 0
-            var result: List<Cue>? = null
+            var result: ArrayList<Cue>? = null
             var i = lastIndex
             while (i < cues.size && cues[i].startTimeUs <= positionUs) {
                 val cue = cues[i]
@@ -51,7 +63,7 @@ class SideloadedSubtitles {
                         result = ArrayList(cue.cues)
                         lastIndex = i
                     } else {
-                        (result as ArrayList).addAll(cue.cues)
+                        result.addAll(cue.cues)
                     }
                 }
                 i++
@@ -60,25 +72,65 @@ class SideloadedSubtitles {
         }
     }
 
+    /** What to fetch: cached under [key], downloaded from [url] with [headers], parsed as [mimeType]. */
+    data class Source(val key: String, val url: String, val headers: Map<String, String>, val mimeType: String)
+
+    fun key(itemId: String, streamIndex: Int) = "${itemId.replace("-", "").lowercase()}:$streamIndex"
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         // Jellyfin extracts an embedded subtitle on the first request, which can take minutes.
         .readTimeout(5, TimeUnit.MINUTES)
         .build()
 
-    private val cache = HashMap<String, Track>()
+    private val done = HashMap<String, Track>()
+    private val inFlight = HashMap<String, Deferred<Track>>()
 
-    fun cached(url: String): Track? = cache[url]
+    @Synchronized
+    fun cached(key: String): Track? = done[key]
 
-    /** Downloads and parses the subtitle at [url]. Throws on a network or parse failure. */
-    suspend fun load(url: String, authHeader: String, mimeType: String): Track = withContext(Dispatchers.IO) {
-        cache[url]?.let { return@withContext it }
-        val request = Request.Builder().url(url).header("Authorization", authHeader).build()
-        val bytes = http.newCall(request).execute().use { response ->
+    /** Downloads and parses [source] (or joins a download already running). Throws on failure. */
+    suspend fun load(source: Source): Track = start(source).await()
+
+    /**
+     * Downloads [sources] one after another in the background, skipping ones already here.
+     * Failures are only logged - the player retries, and reports, when one is actually picked.
+     */
+    fun prefetch(sources: List<Source>) {
+        if (sources.isEmpty()) return
+        scope.launch {
+            for (source in sources.take(PREFETCH_LIMIT)) {
+                runCatching { start(source).await() }
+                    .onFailure { Log.w(TAG, "Prefetch failed for ${source.key}", it) }
+            }
+        }
+    }
+
+    @Synchronized
+    private fun start(source: Source): Deferred<Track> {
+        done[source.key]?.let { return kotlinx.coroutines.CompletableDeferred(it) }
+        inFlight[source.key]?.let { return it }
+        val job = scope.async { fetch(source) }
+        inFlight[source.key] = job
+        job.invokeOnCompletion { error ->
+            synchronized(this) {
+                inFlight.remove(source.key)
+                if (error == null) done[source.key] = job.getCompleted()
+            }
+        }
+        return job
+    }
+
+    private fun fetch(source: Source): Track {
+        val started = System.currentTimeMillis()
+        val builder = Request.Builder().url(source.url)
+        source.headers.forEach { (name, value) -> builder.header(name, value) }
+        val bytes = http.newCall(builder.build()).execute().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }
             response.body?.bytes() ?: ByteArray(0)
         }
-        val parser: SubtitleParser = when (mimeType) {
+        val parser: SubtitleParser = when (source.mimeType) {
             MimeTypes.APPLICATION_SUBRIP -> SubripParser()
             MimeTypes.TEXT_SSA -> SsaParser()
             else -> WebvttParser()
@@ -86,6 +138,21 @@ class SideloadedSubtitles {
         val out = ArrayList<CuesWithTiming>()
         parser.parse(bytes, SubtitleParser.OutputOptions.allCues()) { out.add(it) }
         out.sortBy { it.startTimeUs }
-        Track(out).also { cache[url] = it }
+        Log.i(TAG, "Loaded ${source.key}: ${out.size} cues in ${System.currentTimeMillis() - started}ms")
+        return Track(out)
+    }
+
+    /** The parser format for a subtitle codec name as Jellyfin reports it. */
+    fun mimeTypeForCodec(codec: String?): String = when (codec?.lowercase()) {
+        "srt", "subrip" -> MimeTypes.APPLICATION_SUBRIP
+        "ass", "ssa" -> MimeTypes.TEXT_SSA
+        else -> MimeTypes.TEXT_VTT
+    }
+
+    /** The file extension Jellyfin's subtitle endpoint should convert to for [mimeType]. */
+    fun extensionFor(mimeType: String): String = when (mimeType) {
+        MimeTypes.APPLICATION_SUBRIP -> "srt"
+        MimeTypes.TEXT_SSA -> "ass"
+        else -> "vtt"
     }
 }
