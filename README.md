@@ -4,6 +4,27 @@ TreeHouse is a native Jellyfin client for Android TV, built to run well on older
 
 This is a personal project. It is not published to any app store and is not intended for general public distribution.
 
+<p align="center">
+  <a href="https://github.com/RT993/firetv-jellyfin-client/releases/latest/download/TreeHouse.apk">
+    <img src="https://img.shields.io/badge/Download-TreeHouse.apk-2A86D6?style=for-the-badge&logo=android&logoColor=white" alt="Download TreeHouse.apk" />
+  </a>
+</p>
+
+## Install on a Fire TV Stick
+
+The button above always downloads the newest release's `TreeHouse.apk`. With ADB debugging turned on
+on the stick (Settings → My Fire TV → Developer options), install it from a computer on the same
+network:
+
+```sh
+adb connect <stick-ip>:5555
+adb -s <stick-ip>:5555 install -r ~/Downloads/TreeHouse.apk
+```
+
+`-r` updates the installed app and keeps its sign-in. Releases are signed with a private key; an
+older TreeHouse signed with the previous (debug) key has to be uninstalled once first:
+`adb -s <stick-ip>:5555 uninstall io.github.rt993.firetvjellyfin`.
+
 ## Why TreeHouse
 
 The app is optimized for older Fire TV hardware with limited RAM and weaker CPUs. Instead of a single heavy framework for everything, TreeHouse uses a hybrid stack:
