@@ -37,6 +37,7 @@ class ItemDetailsActivity : ComponentActivity() {
                 itemId = itemId,
                 onPlay = ::openPlayback,
                 onOpenDetails = ::openDetails,
+                onDeleted = ::finish,
             )
         }
     }

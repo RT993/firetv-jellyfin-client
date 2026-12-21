@@ -1,6 +1,12 @@
 package io.github.rt993.firetvjellyfin.ui.library
 
 import android.content.Intent
+import org.jellyfin.sdk.model.api.BaseItemKind
+import io.github.rt993.firetvjellyfin.ui.theme.deleteFailureMessage
+import io.github.rt993.firetvjellyfin.data.DeletedItems
+import io.github.rt993.firetvjellyfin.R
+import android.widget.Toast
+import android.app.AlertDialog
 import android.os.Bundle
 import android.util.Log
 import androidx.leanback.app.VerticalGridSupportFragment
@@ -46,6 +52,7 @@ class LibraryGridFragment : VerticalGridSupportFragment() {
     private var loadedCount = 0
     private var totalCount = 0
     private var loadingPage = false
+    private var selectedItem: BaseItemDto? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +77,7 @@ class LibraryGridFragment : VerticalGridSupportFragment() {
                 rowViewHolder: RowPresenter.ViewHolder?,
                 row: Row?,
             ) {
+                selectedItem = item as? BaseItemDto
                 val position = item?.let { gridAdapter.indexOf(it) } ?: return
                 if (position >= loadedCount - PREFETCH_DISTANCE) loadNextPageIfNeeded()
             }
@@ -131,6 +139,61 @@ class LibraryGridFragment : VerticalGridSupportFragment() {
                 .putExtra(ItemDetailsActivity.EXTRA_ITEM_ID, item.id.toString()),
         )
         requireActivity().fadeToNextScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Drop anything deleted from its Details page while this grid was underneath.
+        if (!::gridAdapter.isInitialized) return
+        for (i in gridAdapter.size() - 1 downTo 0) {
+            val item = gridAdapter.get(i) as? BaseItemDto ?: continue
+            if (DeletedItems.contains(item.id)) removeFromGrid(item)
+        }
+    }
+
+    /** The remote's Menu (≡) button: offer to delete the selected film or show from the server. */
+    fun onMenuPressed() {
+        val item = selectedItem ?: return
+        if (!::repository.isInitialized) return
+        val context = requireContext()
+        val messageRes = when (item.type) {
+            BaseItemKind.SERIES -> R.string.delete_message_series
+            BaseItemKind.MOVIE -> R.string.delete_message_movie
+            BaseItemKind.EPISODE -> R.string.delete_message_episode
+            else -> R.string.delete_message_other
+        }
+        val dialog = AlertDialog.Builder(context, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(getString(R.string.delete_title))
+            .setMessage("${item.name.orEmpty()}\n\n${getString(messageRes)}")
+            .setNegativeButton(R.string.delete_cancel, null)
+            .setPositiveButton(R.string.delete_confirm) { _, _ -> delete(item) }
+            .create()
+        // Start on Cancel, so a stray press of the centre button never deletes anything.
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus() }
+        dialog.show()
+    }
+
+    private fun delete(item: BaseItemDto) {
+        val context = requireContext().applicationContext
+        lifecycleScope.launch {
+            runCatching { repository.deleteItem(item.id) }
+                .onSuccess {
+                    Toast.makeText(context, context.getString(R.string.delete_done, item.name.orEmpty()), Toast.LENGTH_SHORT).show()
+                    if (isAdded) removeFromGrid(item)
+                }
+                .onFailure {
+                    Log.e(TAG, "deleteItem failed for ${item.id}", it)
+                    Toast.makeText(context, deleteFailureMessage(context, it), Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    private fun removeFromGrid(item: BaseItemDto) {
+        if (gridAdapter.remove(item)) {
+            loadedCount = (loadedCount - 1).coerceAtLeast(0)
+            totalCount = (totalCount - 1).coerceAtLeast(0)
+            if (selectedItem == item) selectedItem = null
+        }
     }
 
     private inner class ItemClickedListener : OnItemViewClickedListener {

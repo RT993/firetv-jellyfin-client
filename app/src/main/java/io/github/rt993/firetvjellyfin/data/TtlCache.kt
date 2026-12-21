@@ -29,4 +29,8 @@ class TtlCache<K, V>(private val ttlMillis: Long) {
     fun invalidate(key: K) {
         entries.remove(key)
     }
+
+    fun clear() {
+        entries.clear()
+    }
 }

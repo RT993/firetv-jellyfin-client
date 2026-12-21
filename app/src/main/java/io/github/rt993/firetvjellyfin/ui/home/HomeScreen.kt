@@ -1,5 +1,14 @@
 package io.github.rt993.firetvjellyfin.ui.home
 
+import io.github.rt993.firetvjellyfin.ui.theme.itemMenu
+import io.github.rt993.firetvjellyfin.ui.theme.deleteFailureMessage
+import io.github.rt993.firetvjellyfin.ui.theme.LocalItemMenu
+import io.github.rt993.firetvjellyfin.ui.theme.DeleteItemDialog
+import io.github.rt993.firetvjellyfin.data.DeletedItems
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.CompositionLocalProvider
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -236,7 +245,10 @@ fun HomeScreen(
 
     // Falls back to Continue Watching items if there's no trending data yet, so the gallery isn't
     // simply empty on a freshly-seeded server with little watch history.
-    val heroItems = state.trending.ifEmpty { state.continueWatching }
+    // Anything deleted this session (here or from Details / a library grid) drops out at once.
+    fun List<BaseItemDto>.notDeleted() = filterNot { DeletedItems.contains(it.id, it.seriesId) }
+    val continueWatching = state.continueWatching.notDeleted()
+    val heroItems = state.trending.notDeleted().ifEmpty { continueWatching }
 
     // The Collections library's row sits at the very bottom; every other library keeps its order.
     val (collectionLibraries, mainLibraries) = state.libraries.partition { it.collectionType == CollectionType.BOXSETS }
@@ -264,7 +276,14 @@ fun HomeScreen(
     // Christmas dressing (tint, lights on the menu, snow) from 1 Dec to 6 Jan - see Christmas.kt.
     val christmas = remember { Season.isChristmas() }
 
+    // Menu (≡) on a card offers to delete it from the server.
+    var pendingDelete by remember { mutableStateOf<BaseItemDto?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    val deleteScope = rememberCoroutineScope()
+    val context = LocalContext.current
+
     TreeHouseTheme {
+        CompositionLocalProvider(LocalItemMenu provides { item -> if (!deleting) pendingDelete = item }) {
         Box(Modifier.fillMaxSize().background(TreeHouseBackground)) {
             if (christmas) ChristmasTint(Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize()) {
@@ -311,7 +330,7 @@ fun HomeScreen(
                             )
                         }
                         items(mainLibraries, key = { it.id }) { library ->
-                            val libraryItems = state.libraryItems[library.id].orEmpty()
+                            val libraryItems = state.libraryItems[library.id].orEmpty().notDeleted()
                             if (libraryItems.isNotEmpty()) {
                                 MediaRow(title = library.name.orEmpty()) {
                                     itemsIndexed(libraryItems, key = { _, item -> item.id }) { _, mediaItem ->
@@ -324,10 +343,10 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        if (state.continueWatching.isNotEmpty()) {
+                        if (continueWatching.isNotEmpty()) {
                             item {
                                 MediaRow(title = stringResource(R.string.home_continue_watching)) {
-                                    itemsIndexed(state.continueWatching, key = { _, item -> item.id }) { _, mediaItem ->
+                                    itemsIndexed(continueWatching, key = { _, item -> item.id }) { _, mediaItem ->
                                         SpotlightCard(
                                             item = mediaItem,
                                             repository = repository,
@@ -339,7 +358,7 @@ fun HomeScreen(
                         }
                         // Collections (box sets) go last, below Continue Watching.
                         items(collectionLibraries, key = { it.id }) { library ->
-                            val libraryItems = state.libraryItems[library.id].orEmpty()
+                            val libraryItems = state.libraryItems[library.id].orEmpty().notDeleted()
                             if (libraryItems.isNotEmpty()) {
                                 MediaRow(title = library.name.orEmpty()) {
                                     itemsIndexed(libraryItems, key = { _, item -> item.id }) { _, mediaItem ->
@@ -383,6 +402,30 @@ fun HomeScreen(
             }
             // Over everything, but it's only drawing: it takes no focus or input.
             if (christmas) Snowfall(Modifier.fillMaxSize())
+
+            pendingDelete?.let { target ->
+                DeleteItemDialog(
+                    item = target,
+                    deleting = deleting,
+                    onDismiss = { pendingDelete = null },
+                    onConfirm = {
+                        deleting = true
+                        deleteScope.launch {
+                            runCatching { repository.deleteItem(target.id) }
+                                .onSuccess {
+                                    Toast.makeText(context, context.getString(R.string.delete_done, target.name.orEmpty()), Toast.LENGTH_SHORT).show()
+                                }
+                                .onFailure {
+                                    Log.e(TAG, "deleteItem failed for ${target.id}", it)
+                                    Toast.makeText(context, deleteFailureMessage(context, it), Toast.LENGTH_LONG).show()
+                                }
+                            deleting = false
+                            pendingDelete = null
+                        }
+                    },
+                )
+            }
+        }
         }
     }
 }
@@ -721,7 +764,8 @@ private fun HeroDepthCarousel(
                     modifier = Modifier
                         .height(height)
                         .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
-                        .then(topEdgeModifier(navBarFocusRequester)),
+                        .then(topEdgeModifier(navBarFocusRequester))
+                        .itemMenu(item),
                 )
             }
         }
@@ -884,7 +928,7 @@ private fun PosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FocusableCard(modifier = modifier.width(140.dp), onClick = onClick) { isFocused ->
+    FocusableCard(modifier = modifier.width(140.dp).itemMenu(item), onClick = onClick) { isFocused ->
         GlideImage(
             model = repository.buildImageUrl(item.id, maxWidth = 280),
             contentDescription = item.name,
@@ -930,7 +974,7 @@ private fun SpotlightCard(
         // FocusableCard itself, not this wrapping Column - focusProperties only reaches a focus
         // target further down the same modifier chain, and the Column and the Card's actual focus
         // node are separate composables, not links in one chain.
-        FocusableCard(onClick = onClick, modifier = modifier) { isFocused ->
+        FocusableCard(onClick = onClick, modifier = modifier.itemMenu(item)) { isFocused ->
             Box {
                 GlideImage(
                     model = repository.buildImageUrl(item.id, imageType = imageType, maxWidth = 560),

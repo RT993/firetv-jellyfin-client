@@ -1,5 +1,9 @@
 package io.github.rt993.firetvjellyfin.ui.details
 
+import io.github.rt993.firetvjellyfin.ui.theme.onMenuKey
+import io.github.rt993.firetvjellyfin.ui.theme.deleteFailureMessage
+import io.github.rt993.firetvjellyfin.ui.theme.DeleteItemDialog
+import android.widget.Toast
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -112,6 +116,7 @@ fun DetailsScreen(
     itemId: UUID,
     onPlay: (BaseItemDto) -> Unit,
     onOpenDetails: (BaseItemDto) -> Unit,
+    onDeleted: () -> Unit = {},
 ) {
     var item by remember { mutableStateOf<BaseItemDto?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -193,8 +198,18 @@ fun DetailsScreen(
         return
     }
 
+    // Menu (≡) anywhere on this page offers to delete what it's showing; afterwards the page closes.
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
     TreeHouseTheme {
-        Box(Modifier.fillMaxSize().background(TreeHouseBackground)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(TreeHouseBackground)
+                .onMenuKey { if (!deleting) confirmDelete = true },
+        ) {
             DetailsBackdrop(item = currentItem, repository = repository)
 
             Column(Modifier.fillMaxSize()) {
@@ -234,6 +249,30 @@ fun DetailsScreen(
                         modifier = Modifier.fillMaxWidth().height(260.dp),
                     )
                 }
+            }
+
+            if (confirmDelete) {
+                DeleteItemDialog(
+                    item = currentItem,
+                    deleting = deleting,
+                    onDismiss = { confirmDelete = false },
+                    onConfirm = {
+                        deleting = true
+                        scope.launch {
+                            runCatching { repository.deleteItem(currentItem.id) }
+                                .onSuccess {
+                                    Toast.makeText(context, context.getString(R.string.delete_done, currentItem.name.orEmpty()), Toast.LENGTH_SHORT).show()
+                                    onDeleted()
+                                }
+                                .onFailure {
+                                    Log.e(TAG, "deleteItem failed for ${currentItem.id}", it)
+                                    Toast.makeText(context, deleteFailureMessage(context, it), Toast.LENGTH_LONG).show()
+                                }
+                            deleting = false
+                            confirmDelete = false
+                        }
+                    },
+                )
             }
         }
     }

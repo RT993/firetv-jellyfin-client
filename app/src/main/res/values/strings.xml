@@ -84,4 +84,17 @@
     <string name="playback_subtitles_off">Off</string>
     <string name="playback_subtitles_loading">Loading subtitles…</string>
     <string name="playback_subtitles_failed">Couldn\'t load subtitles</string>
+    <!-- Delete from server (remote Menu button on a film, show or episode) -->
+    <string name="delete_title">Delete from server?</string>
+    <string name="delete_message_movie">This permanently deletes this film from your Jellyfin server, including its file in the folder. This can\'t be undone.</string>
+    <string name="delete_message_series">This permanently deletes the whole show from your Jellyfin server: every season and episode, including their files in the folder. This can\'t be undone.</string>
+    <string name="delete_message_season">This permanently deletes this season from your Jellyfin server, including its episodes\' files in the folder. This can\'t be undone.</string>
+    <string name="delete_message_episode">This permanently deletes this episode from your Jellyfin server, including its file in the folder. This can\'t be undone.</string>
+    <string name="delete_message_other">This permanently deletes it from your Jellyfin server, including its files. This can\'t be undone.</string>
+    <string name="delete_confirm">Delete</string>
+    <string name="delete_cancel">Cancel</string>
+    <string name="delete_deleting">Deleting…</string>
+    <string name="delete_done">Deleted %1$s</string>
+    <string name="delete_failed">Couldn\'t delete: %1$s</string>
+    <string name="delete_not_allowed">Your Jellyfin account isn\'t allowed to delete media. Turn on \"Allow media deletion\" for your user in the Jellyfin dashboard.</string>
 </resources>

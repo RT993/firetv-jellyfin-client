@@ -355,6 +355,22 @@ class JellyfinRepository(
     }
 
     /**
+     * Deletes [itemId] from the server - for a film or episode its media file too, for a series
+     * every season and episode and their files. Jellyfin only allows it if the user has "Allow
+     * media deletion" on; otherwise this throws an InvalidStatusException (401/403). Clears the
+     * caches that could still list it.
+     */
+    suspend fun deleteItem(itemId: UUID) {
+        api.libraryApi.deleteItem(itemId)
+        itemCache.invalidate(itemId)
+        itemsCache.clear()
+        recentlyAddedCache.clear()
+        seasonsCache.clear()
+        episodesCache.clear()
+        DeletedItems.add(itemId)
+    }
+
+    /**
      * Starts downloading [item]'s text subtitles in the background (see SideloadedSubtitles), so
      * they're ready by the time it plays. The first request also makes Jellyfin extract every
      * embedded subtitle from the file in one pass, which is the slow part. Default track first.
