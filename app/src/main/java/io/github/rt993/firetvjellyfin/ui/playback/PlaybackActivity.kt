@@ -213,8 +213,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         aspectContainer = findViewById(R.id.player_aspect_container)
         playerSurface = findViewById(R.id.player_surface)
         subtitleView = findViewById(R.id.player_subtitles)
-        // White text on a faint shade (25% black) instead of the default solid black box, with a
-        // soft shadow to keep it readable over bright scenes.
+        // White text with no background box at all, just a soft shadow to keep it readable over
+        // bright scenes.
         subtitleView.setStyle(
             CaptionStyleCompat(
                 Color.WHITE,
@@ -1134,7 +1134,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         private const val PROGRESS_UPDATE_MS = 500L
         private const val SUBTITLE_FETCH_TIMEOUT_MS = 120_000
         private const val SUBTITLE_TICK_MS = 100L
-        private const val SUBTITLE_BACKGROUND = 0x40000000
+        private const val SUBTITLE_BACKGROUND = Color.TRANSPARENT
 
         // Chapter names are free text from whoever made the file, so these match loosely. "Opening
         // Credits" counts as an intro, not an outro, which is why the outro pattern excludes it.
