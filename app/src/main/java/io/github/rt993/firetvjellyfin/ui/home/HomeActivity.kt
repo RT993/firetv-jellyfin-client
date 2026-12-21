@@ -61,8 +61,14 @@ class HomeActivity : ComponentActivity() {
                 onChangeServer = ::changeServer,
                 hasMultipleServers = JellyfinClientHolder.savedServers().size > 1,
                 onScanLibrary = ::scanLibrary,
+                onOpenSettings = ::openSettings,
             )
         }
+    }
+
+    private fun openSettings() {
+        startActivity(Intent(this, io.github.rt993.firetvjellyfin.ui.settings.SettingsActivity::class.java))
+        fadeToNextScreen()
     }
 
     private fun openDetails(item: BaseItemDto) {

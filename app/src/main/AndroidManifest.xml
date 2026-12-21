@@ -54,6 +54,11 @@
             android:theme="@style/Theme.FireTvJellyfin" />
 
         <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FireTvJellyfin" />
+
+        <activity
             android:name=".ui.home.HomeActivity"
             android:exported="false"
             android:theme="@style/Theme.FireTvJellyfin" />

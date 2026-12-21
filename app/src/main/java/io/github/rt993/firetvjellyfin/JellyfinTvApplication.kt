@@ -1,5 +1,6 @@
 package io.github.rt993.firetvjellyfin
 
+import io.github.rt993.firetvjellyfin.data.AppSettings
 import android.app.Application
 import com.bumptech.glide.Glide
 import com.bumptech.glide.integration.okhttp3.OkHttpUrlLoader
@@ -13,6 +14,7 @@ class JellyfinTvApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppSettings.init(this)
         // Glide's own default network loader is HttpURLConnection-based - a separate, more
         // primitive stack from the OkHttp-backed client the Jellyfin SDK already uses for every
         // other request, and independently paying its own slow first-connection cost (DNS lookup,

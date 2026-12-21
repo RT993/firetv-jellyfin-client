@@ -1,5 +1,8 @@
 package io.github.rt993.firetvjellyfin.ui.playback
 
+import androidx.media3.common.Tracks
+import io.github.rt993.firetvjellyfin.ui.theme.deleteFailureMessage
+import io.github.rt993.firetvjellyfin.data.AppSettings
 import io.github.rt993.firetvjellyfin.ui.theme.resumeTicks
 import io.github.rt993.firetvjellyfin.ui.theme.formatResumeTime
 import android.content.Intent
@@ -123,6 +126,10 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private var mediaStreams: List<MediaStream> = emptyList()
     private var currentAudioStreamIndex: Int? = null
     private var currentSubtitleStreamIndex: Int? = null
+    private var pendingAudioStreamIndex: Int? = null
+    private var autoSkippedIntro = false
+    private var autoSkippedRecap = false
+    private var deleteOfferShown = false
     private var currentPlaySessionId: String? = null
     private var hasReportedPlaybackStart = false
 
@@ -328,9 +335,17 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
                 .onFailure { Log.e(TAG, "Discovery getPlaybackInfo failed", it) }
                 .getOrNull()
             val discoveredMediaSourceId = discoveryInfo?.mediaSources?.firstOrNull()?.id
+            // The Settings page's audio language, if this file has a track in it: asked for up
+            // front, so a transcode is built with the right track from the start.
+            val preferredAudioIndex = preferredAudioStreamIndex(discoveryInfo?.mediaSources?.firstOrNull()?.mediaStreams.orEmpty())
             val playbackInfo = if (discoveredMediaSourceId != null) {
                 runCatching {
-                    repo.getPlaybackInfo(resolvedUserId, resolvedItemId, mediaSourceId = discoveredMediaSourceId)
+                    repo.getPlaybackInfo(
+                        resolvedUserId,
+                        resolvedItemId,
+                        audioStreamIndex = preferredAudioIndex,
+                        mediaSourceId = discoveredMediaSourceId,
+                    )
                 }.onFailure { Log.e(TAG, "getPlaybackInfo failed", it) }.getOrNull()
             } else {
                 discoveryInfo
@@ -342,7 +357,10 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             }
             applySelection(selection)
             currentAudioStreamIndex = selection.defaultAudioStreamIndex
-            currentSubtitleStreamIndex = selection.defaultSubtitleStreamIndex
+            // Direct play gets every track in the file, so the preferred one is chosen locally
+            // once ExoPlayer has read the tracks (see onTracksChanged).
+            pendingAudioStreamIndex = preferredAudioIndex?.takeIf { it != selection.defaultAudioStreamIndex && currentMode == PlaybackMode.DIRECT_PLAY }
+            currentSubtitleStreamIndex = preferredSubtitleStreamIndex(selection.defaultSubtitleStreamIndex, preferredAudioIndex ?: selection.defaultAudioStreamIndex)
             startPlayback(resolvedApi, startPositionTicks)
             setupTrackButtons()
 
@@ -370,10 +388,41 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
                 "Segments for $resolvedItemId: intro=$introSegment (server=${serverIntro != null}, " +
                     "plugin=${plugin.keys}), recap=$recapSegment, outro=$outroSegment, chapters=${item?.chapters?.size ?: 0}",
             )
+            // Kept for the Episodes panel and delete-after-watching (films too).
+            currentItem = item
             if (item?.type == BaseItemKind.EPISODE) {
-                currentItem = item
                 btnEpisodes.visibility = if (item.seriesId != null) View.VISIBLE else View.GONE
                 nextEpisode = runCatching { repo.getNextEpisode(resolvedUserId, item) }.getOrNull()
+            }
+        }
+    }
+
+    /** The audio track in the Settings page's language, or null to keep the file's default. */
+    private fun preferredAudioStreamIndex(streams: List<MediaStream>): Int? {
+        val language = AppSettings.audioLanguage ?: return null
+        val audio = streams.filter { it.type == MediaStreamType.AUDIO }
+        val matches = audio.filter { AppSettings.sameLanguage(it.language, language) }
+        return (matches.firstOrNull { it.isDefault } ?: matches.firstOrNull())?.index
+    }
+
+    /**
+     * The subtitle to start with, from the Settings page: none, always one in the chosen language,
+     * or one only when the audio isn't in that language (otherwise just its forced subtitles, if
+     * any). "As in the file" keeps [fileDefault]. Only text subtitles can be shown.
+     */
+    private fun preferredSubtitleStreamIndex(fileDefault: Int?, audioIndex: Int?): Int? {
+        val texts = mediaStreams.filter { it.type == MediaStreamType.SUBTITLE && it.isTextSubtitleStream }
+        val language = AppSettings.subtitleLanguage
+        val inLanguage = texts.filter { AppSettings.sameLanguage(it.language, language) }
+        val full = inLanguage.firstOrNull { !it.isForced } ?: inLanguage.firstOrNull()
+        val forced = inLanguage.firstOrNull { it.isForced }
+        return when (AppSettings.subtitleMode) {
+            AppSettings.SubtitleMode.SERVER_DEFAULT -> fileDefault
+            AppSettings.SubtitleMode.OFF -> null
+            AppSettings.SubtitleMode.ALWAYS -> full?.index
+            AppSettings.SubtitleMode.FOREIGN_ONLY -> {
+                val audioLanguage = mediaStreams.firstOrNull { it.type == MediaStreamType.AUDIO && it.index == audioIndex }?.language
+                if (AppSettings.sameLanguage(audioLanguage, language)) forced?.index else full?.index
             }
         }
     }
@@ -468,9 +517,22 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
                 updatePauseInfo(playWhenReady)
             }
 
+            override fun onTracksChanged(tracks: Tracks) {
+                val wanted = pendingAudioStreamIndex ?: return
+                if (tracks.groups.none { it.type == C.TRACK_TYPE_AUDIO }) return
+                pendingAudioStreamIndex = null
+                mediaStreams.firstOrNull { it.type == MediaStreamType.AUDIO && it.index == wanted }?.let(::selectAudioTrack)
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY && !playerReady) onFirstReady()
-                if (playbackState == Player.STATE_ENDED) playNextEpisodeIfAvailable()
+                if (playbackState == Player.STATE_ENDED) {
+                    when {
+                        nextEpisode == null -> offerDeleteAfterWatching()
+                        AppSettings.nextEpisodeCountdownSeconds > 0 -> playNextEpisodeIfAvailable()
+                        // "Don't start automatically": the Up Next card stays up with Play Now.
+                    }
+                }
             }
 
             // Without this, a failed stream (a stalled/broken transcode session, a bad segment, a
@@ -853,6 +915,19 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         val segment = introSegment ?: return hideSkipIntro()
         val startMs = segment.startMs
         val endMs = segment.endMs
+        when (AppSettings.skipIntro) {
+            AppSettings.SkipMode.OFF -> return hideSkipIntro()
+            AppSettings.SkipMode.AUTOMATIC -> {
+                // Once per episode, so seeking back into the intro on purpose lets it play.
+                if (!autoSkippedIntro && positionMs in startMs until endMs - AUTO_SKIP_MARGIN_MS) {
+                    autoSkippedIntro = true
+                    player?.seekTo(endMs)
+                    Toast.makeText(this, R.string.skip_intro_auto_done, Toast.LENGTH_SHORT).show()
+                }
+                return hideSkipIntro()
+            }
+            AppSettings.SkipMode.BUTTON -> Unit
+        }
         if (positionMs in startMs until endMs) {
             if (btnSkipIntro.visibility != View.VISIBLE) {
                 btnSkipIntro.visibility = View.VISIBLE
@@ -871,6 +946,18 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         val segment = recapSegment ?: return hideSkipRecap()
         val startMs = segment.startMs
         val endMs = segment.endMs
+        when (AppSettings.skipIntro) {
+            AppSettings.SkipMode.OFF -> return hideSkipRecap()
+            AppSettings.SkipMode.AUTOMATIC -> {
+                if (!autoSkippedRecap && positionMs in startMs until endMs - AUTO_SKIP_MARGIN_MS) {
+                    autoSkippedRecap = true
+                    player?.seekTo(endMs)
+                    Toast.makeText(this, R.string.skip_recap_auto_done, Toast.LENGTH_SHORT).show()
+                }
+                return hideSkipRecap()
+            }
+            AppSettings.SkipMode.BUTTON -> Unit
+        }
         if (positionMs in startMs until endMs) {
             if (btnSkipRecap.visibility != View.VISIBLE) {
                 btnSkipRecap.visibility = View.VISIBLE
@@ -886,26 +973,34 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     }
 
     /**
-     * Shows the Up Next prompt with a [UP_NEXT_COUNTDOWN_MS] (10 s) countdown, then starts the
+     * Shows the Up Next prompt with the Settings page's countdown (10 s by default), then starts the
      * next episode. It appears when the credits start - the tagged OUTRO segment (server or Intro
-     * Skipper), or, with none, [UP_NEXT_COUNTDOWN_MS] before the end of the file. The countdown
+     * Skipper), or, with none, that many seconds before the end of the file. The countdown
      * follows the playback position, so pausing pauses it. The STATE_ENDED listener (see
      * onPlaybackStateChanged) stays as a fallback for files shorter than the window.
      */
     private fun updateUpNextVisibility(positionMs: Long, durationMs: Long) {
         val next = nextEpisode ?: return
+        // From the Settings page: how long to count down, or 0 to never start it automatically.
+        val countdownMs = AppSettings.nextEpisodeCountdownSeconds * 1000L
         val endMs = outroSegment?.endMs?.coerceAtMost(durationMs) ?: durationMs
-        val triggerAtMs = outroSegment?.startMs ?: (durationMs - UP_NEXT_COUNTDOWN_MS)
-        val autoPlayAtMs = (triggerAtMs + UP_NEXT_COUNTDOWN_MS).coerceAtMost(endMs)
+        val windowMs = if (countdownMs > 0) countdownMs else MANUAL_UP_NEXT_WINDOW_MS
+        val triggerAtMs = outroSegment?.startMs ?: (durationMs - windowMs)
+        val autoPlayAtMs = if (countdownMs > 0) (triggerAtMs + countdownMs).coerceAtMost(endMs) else Long.MAX_VALUE
 
-        if (positionMs in triggerAtMs until autoPlayAtMs) {
+        if (positionMs >= triggerAtMs && positionMs < autoPlayAtMs) {
             if (upNextOverlay.visibility != View.VISIBLE) {
                 upNextTitle.text = getString(R.string.playback_up_next_format, next.name)
                 upNextOverlay.visibility = View.VISIBLE
                 if (!episodesOpen) btnUpNextPlay.requestFocus()
             }
-            val secondsLeft = ((autoPlayAtMs - positionMs + 999) / 1000L)
-            upNextCountdown.text = getString(R.string.playback_up_next_countdown_format, secondsLeft)
+            if (countdownMs > 0) {
+                val secondsLeft = ((autoPlayAtMs - positionMs + 999) / 1000L)
+                upNextCountdown.text = getString(R.string.playback_up_next_countdown_format, secondsLeft)
+                upNextCountdown.visibility = View.VISIBLE
+            } else {
+                upNextCountdown.visibility = View.GONE
+            }
         } else {
             upNextOverlay.visibility = View.GONE
             if (positionMs >= autoPlayAtMs) playNextEpisodeIfAvailable()
@@ -1023,6 +1118,43 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         loadingSpinner.visibility = View.GONE
         showControls()
         btnPlayPause.requestFocus()
+    }
+
+    /**
+     * At the end of a film, or of a show's last episode, offers to delete it from the server - if
+     * that's switched on in Settings. For the last episode it offers the whole show. Keep is the
+     * default, so nothing goes unless Delete is pressed.
+     */
+    private fun offerDeleteAfterWatching() {
+        if (deleteOfferShown || !AppSettings.offerDeleteAfterWatching) return
+        val item = currentItem ?: return
+        val repo = repository ?: return
+        val isEpisode = item.type == BaseItemKind.EPISODE
+        val targetId = if (isEpisode) item.seriesId ?: return else item.id
+        val targetName = if (isEpisode) item.seriesName ?: item.name else item.name
+        val message = getString(if (isEpisode) R.string.delete_message_series else R.string.delete_message_movie)
+        deleteOfferShown = true
+        val dialog = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(getString(R.string.delete_after_title))
+            .setMessage("${targetName.orEmpty()}\n\n$message")
+            .setNegativeButton(R.string.delete_keep) { _, _ -> finish() }
+            .setPositiveButton(R.string.delete_confirm) { _, _ ->
+                val appContext = applicationContext
+                lifecycleScope.launch {
+                    runCatching { repo.deleteItem(targetId) }
+                        .onSuccess { Toast.makeText(appContext, appContext.getString(R.string.delete_done, targetName.orEmpty()), Toast.LENGTH_SHORT).show() }
+                        .onFailure {
+                            Log.e(TAG, "delete after watching failed for $targetId", it)
+                            Toast.makeText(appContext, deleteFailureMessage(appContext, it), Toast.LENGTH_LONG).show()
+                        }
+                    finish()
+                }
+            }
+            .setOnCancelListener { finish() }
+            .create()
+        // Start on Keep.
+        dialog.setOnShowListener { dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus() }
+        dialog.show()
     }
 
     /** Opens the Episodes panel over the video, which keeps playing underneath. */
@@ -1203,6 +1335,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         // adding another 30s each time rather than escalating indefinitely.
         private val SEEK_INCREMENT_TIERS_MS = longArrayOf(10_000L, 20_000L, 30_000L)
         private const val SEEK_STREAK_TIMEOUT_MS = 1500L
-        private const val UP_NEXT_COUNTDOWN_MS = 10_000L
+        private const val MANUAL_UP_NEXT_WINDOW_MS = 15_000L
+        private const val AUTO_SKIP_MARGIN_MS = 1_500L
     }
 }

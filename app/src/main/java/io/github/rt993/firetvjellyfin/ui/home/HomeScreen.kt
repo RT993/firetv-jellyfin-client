@@ -1,5 +1,6 @@
 package io.github.rt993.firetvjellyfin.ui.home
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.rt993.firetvjellyfin.ui.theme.resumeTicks
 import io.github.rt993.firetvjellyfin.ui.theme.ResumeChoiceDialog
 import androidx.compose.runtime.withFrameNanos
@@ -196,6 +197,7 @@ fun HomeScreen(
     onChangeServer: () -> Unit,
     hasMultipleServers: Boolean,
     onScanLibrary: () -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     var state by remember { mutableStateOf(HomeUiState()) }
     LaunchedEffect(userId) {
@@ -273,7 +275,12 @@ fun HomeScreen(
     val navBarFocusRequester = remember { FocusRequester() }
 
     // Christmas dressing (tint, lights on the menu, snow) from 1 Dec to 6 Jan - see Christmas.kt.
-    val christmas = remember { Season.isChristmas() }
+    // Re-checked whenever Home comes back to the front, so a change on the Settings page shows up.
+    var christmas by remember { mutableStateOf(Season.isChristmas()) }
+    LifecycleResumeEffect(Unit) {
+        christmas = Season.isChristmas()
+        onPauseOrDispose { }
+    }
 
     // Menu (≡) on a card offers to delete it from the server.
     var pendingDelete by remember { mutableStateOf<BaseItemDto?>(null) }
@@ -385,6 +392,7 @@ fun HomeScreen(
                                 null
                             },
                             onScanLibrary = { showAccountMenu = false; onScanLibrary() },
+                            onSettings = { showAccountMenu = false; onOpenSettings() },
                             onInfo = { showAccountMenu = false; onShowAccountInfo() },
                             onShowServerStatus = { showAccountMenu = false; showServerStatusDialog = true },
                         )
@@ -449,6 +457,7 @@ private fun BoxScope.AccountMenu(
     onScanLibrary: () -> Unit,
     onInfo: () -> Unit,
     onShowServerStatus: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     // Dropping down from the Account item, which now sits at the right end of the top nav bar -
     // top-aligned, not the bottom-left corner this used to anchor to back when Account was the
@@ -473,6 +482,7 @@ private fun BoxScope.AccountMenu(
                 Text(stringResource(R.string.user_menu_server_status))
             }
         }
+        Button(onClick = onSettings) { Text(stringResource(R.string.user_menu_settings)) }
         Button(onClick = onLogout) { Text(stringResource(R.string.user_menu_logout)) }
         if (onChangeServer != null) {
             Button(onClick = onChangeServer) { Text(stringResource(R.string.user_menu_change_server)) }
