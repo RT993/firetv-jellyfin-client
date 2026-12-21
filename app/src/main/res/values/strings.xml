@@ -72,7 +72,6 @@
     <string name="playback_forward">Forward 10 seconds</string>
     <string name="playback_skip_seconds">10</string>
     <string name="playback_now_playing_label">Now Playing</string>
-    <string name="playback_next_episode">Next episode</string>
     <string name="playback_skip_intro">Skip Intro</string>
     <string name="playback_skip_recap">Skip Recap</string>
     <string name="playback_up_next_format">Up Next: %1$s</string>

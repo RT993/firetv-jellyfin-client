@@ -320,38 +320,6 @@
 
                 </LinearLayout>
 
-                <LinearLayout
-                    android:id="@+id/btn_next_episode"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="40dp"
-                    android:background="@null"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="10dp"
-                    android:stateListAnimator="@animator/scale_on_focus"
-                    android:visibility="gone"
-                    tools:visibility="visible">
-
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_playback_next"
-                        android:tint="@color/text_primary" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:text="@string/playback_next_episode"
-                        android:textColor="@color/text_primary"
-                        android:textSize="16sp" />
-
-                </LinearLayout>
-
             </LinearLayout>
 
         </LinearLayout>
@@ -359,7 +327,7 @@
     </FrameLayout>
 
     <!-- Independent of playback_controls: visible purely off playback position (the tagged intro
-         window / the last ~30s), so it still shows even while the main overlay has auto-hidden. -->
+         window / the credits), so it still shows even while the main overlay has auto-hidden. -->
     <TextView
         android:id="@+id/btn_skip_intro"
         android:layout_width="wrap_content"

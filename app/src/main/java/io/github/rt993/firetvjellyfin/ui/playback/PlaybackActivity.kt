@@ -145,7 +145,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var btnRewind: View
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnForward: View
-    private lateinit var btnNextEpisode: View
     private lateinit var btnAudioTrack: View
     private lateinit var btnSubtitleTrack: View
     private lateinit var btnSkipIntro: View
@@ -206,7 +205,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         btnRewind = findViewById(R.id.btn_rewind)
         btnPlayPause = findViewById(R.id.btn_play_pause)
         btnForward = findViewById(R.id.btn_forward)
-        btnNextEpisode = findViewById(R.id.btn_next_episode)
         btnAudioTrack = findViewById(R.id.btn_audio_track)
         btnSubtitleTrack = findViewById(R.id.btn_subtitle_track)
         btnSkipIntro = findViewById(R.id.btn_skip_intro)
@@ -230,7 +228,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             handleSeekPress(1)
         }
         btnPlayPause.setOnClickListener { togglePlayPause() }
-        btnNextEpisode.setOnClickListener { playNextEpisodeIfAvailable() }
         btnAudioTrack.setOnClickListener { showTrackPopup() }
         btnSubtitleTrack.setOnClickListener { showTrackPopup() }
         btnUpNextPlay.setOnClickListener { playNextEpisodeIfAvailable() }
@@ -334,7 +331,6 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             )
             if (item?.type == BaseItemKind.EPISODE) {
                 nextEpisode = runCatching { repo.getNextEpisode(resolvedUserId, item) }.getOrNull()
-                btnNextEpisode.visibility = if (nextEpisode != null) View.VISIBLE else View.GONE
             }
         }
     }
