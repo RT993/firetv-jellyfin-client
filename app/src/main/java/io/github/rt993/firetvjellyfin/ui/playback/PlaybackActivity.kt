@@ -213,6 +213,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         upNextTitle = findViewById(R.id.up_next_title)
         upNextCountdown = findViewById(R.id.up_next_countdown)
         btnUpNextPlay = findViewById(R.id.btn_up_next_play)
+        // Liquid pill backgrounds (stateful, so one each): fill with blue liquid on focus.
+        listOf(btnSkipIntro, btnSkipRecap, btnUpNextPlay).forEach { it.background = LiquidPillDrawable(this) }
         pauseInfo = findViewById(R.id.pause_info)
         infoOverview = findViewById(R.id.info_overview)
         infoCast = findViewById(R.id.info_cast)
@@ -565,7 +567,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
                 text = if (selected) "✓  $label" else label
                 setTextColor(getColor(R.color.text_primary))
                 textSize = 16f
-                setBackgroundResource(R.drawable.glass_pill_button_bg)
+                background = LiquidPillDrawable(this@PlaybackActivity)
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 isFocusable = true
                 isClickable = true
