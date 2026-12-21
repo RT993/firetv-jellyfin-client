@@ -1,3 +1,5 @@
+import java.util.Properties
+
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -6,6 +8,24 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.symbol.processing)
+}
+
+// The release key's details, from TREEHOUSE_* environment variables (CI) or keystore.properties
+// (a local machine) - null if neither is set up. See signingConfigs below.
+val releaseSigning: Map<String, String>? = run {
+    val env = System.getenv()
+    val fromEnv = mapOf(
+        "storeFile" to env["TREEHOUSE_KEYSTORE_FILE"],
+        "storePassword" to env["TREEHOUSE_KEYSTORE_PASSWORD"],
+        "keyAlias" to env["TREEHOUSE_KEY_ALIAS"],
+        "keyPassword" to env["TREEHOUSE_KEY_PASSWORD"],
+    )
+    if (fromEnv.values.all { !it.isNullOrBlank() }) return@run fromEnv.mapValues { it.value!! }
+    val propsFile = rootProject.file("keystore.properties")
+    if (!propsFile.exists()) return@run null
+    val props = Properties().apply { propsFile.inputStream().use { load(it) } }
+    val keys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    if (keys.any { props.getProperty(it).isNullOrBlank() }) null else keys.associateWith { props.getProperty(it) }
 }
 
 android {
@@ -35,20 +55,33 @@ android {
     // sideloaded builds and GitHub Release builds would permanently conflict with each other.
     // Pin a real, checked-in keystore instead so every build - local or CI - is signed identically.
     signingConfigs {
+        // Debug and Preview builds only. This key is public (it's in the repo), so it must never
+        // sign the real app - see "release" below.
         getByName("debug") {
             storeFile = file("../keystore/debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The real app's private key. Never committed: CI gets it from GitHub Actions secrets
+        // (see .github/workflows/release.yml), a local machine from TREEHOUSE_* environment
+        // variables or an uncommitted keystore.properties next to settings.gradle.kts. Without
+        // it, assembleRelease produces an unsigned APK rather than falling back to a public key.
+        releaseSigning?.let { config ->
+            create("release") {
+                storeFile = file(config.getValue("storeFile"))
+                storePassword = config.getValue("storePassword")
+                keyAlias = config.getValue("keyAlias")
+                keyPassword = config.getValue("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Reuses the same checked-in debug keystore rather than a dedicated release one - this
-            // app is never published anywhere (see README), just sideloaded onto one household's
-            // own Fire Sticks, so a separate release signing identity would add key-management
-            // overhead for no real benefit. isDebuggable stays false here (the default for this
+            // Signed with the private release key (see signingConfigs) - never the public debug
+            // key, which anyone can download from this repo and could use to sign a fake update
+            // that installs over the real app. isDebuggable stays false here (the default for this
             // block, unlike "debug" below) - that's the actual point of building this variant:
             // debug builds carry real, measurable runtime overhead on Compose (no dead-code/method
             // optimization, extra non-skippable-composable bookkeeping, tooling hooks left active)
@@ -57,7 +90,7 @@ android {
             // against reflection-heavy libraries (kotlinx.serialization models, Glide's generated
             // API) before it's safe to turn on blind.
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // org.jellyfin.sdk:jellyfin-core only publishes a "debug" Android target variant
             // upstream - no matching "release" one exists, so without this, Gradle's variant
@@ -70,7 +103,17 @@ android {
         }
         debug {
             isDebuggable = true
+            applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // Test builds to sideload: fast like release (not debuggable), but a separate app
+        // ("TreeHouse Preview", its own id and its own sign-in) signed with the public debug key,
+        // so it installs next to the real app instead of over it.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release", "debug")
         }
     }
 

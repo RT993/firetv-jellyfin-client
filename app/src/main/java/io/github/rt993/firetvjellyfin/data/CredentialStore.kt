@@ -23,8 +23,10 @@ data class SavedProfile(val serverUrl: String, val userId: String, val username:
  * Persists every server/profile this device has ever signed into, plus which one is currently
  * active, so the app can reconnect without showing the login screen every launch.
  *
- * This stores access tokens in plain SharedPreferences for simplicity. Before any wider release
- * this should move to EncryptedSharedPreferences (androidx.security).
+ * The secrets - the current access token, and the saved profiles (each with its own token) -
+ * are encrypted with a key held in the Android Keystore (see [SecretCipher]); the rest (server
+ * URLs, user id, name) is stored as is. Values saved before encryption existed are read as plain
+ * text once and re-saved encrypted.
  */
 class CredentialStore(context: Context) {
 
@@ -38,8 +40,8 @@ class CredentialStore(context: Context) {
 
     /** The currently active profile's session, established by picking a profile. */
     var accessToken: String?
-        get() = prefs.getString(KEY_ACCESS_TOKEN, null)
-        set(value) = prefs.edit().putString(KEY_ACCESS_TOKEN, value).apply()
+        get() = readSecret(KEY_ACCESS_TOKEN)
+        set(value) = writeSecret(KEY_ACCESS_TOKEN, value)
 
     var userId: String?
         get() = prefs.getString(KEY_USER_ID, null)
@@ -67,8 +69,8 @@ class CredentialStore(context: Context) {
 
     /** Every signed-in profile across every server, for the profile picker. */
     var profiles: List<SavedProfile>
-        get() = decode(prefs.getString(KEY_PROFILES, null))
-        set(value) = prefs.edit().putString(KEY_PROFILES, Json.encodeToString(value)).apply()
+        get() = decode(readSecret(KEY_PROFILES))
+        set(value) = writeSecret(KEY_PROFILES, Json.encodeToString(value))
 
     fun profilesForServer(url: String): List<SavedProfile> = profiles.filter { it.serverUrl == url }
 
@@ -99,6 +101,25 @@ class CredentialStore(context: Context) {
     /** Wipes every saved server and profile - a true full reset, not just the current session. */
     fun clear() {
         prefs.edit().clear().apply()
+    }
+
+    /** Reads an encrypted value; an old plain one is returned and re-saved encrypted. */
+    private fun readSecret(key: String): String? {
+        val stored = prefs.getString(key, null) ?: return null
+        val plain = SecretCipher.decrypt(stored)
+        if (plain != null && !SecretCipher.isEncrypted(stored)) writeSecret(key, plain)
+        return plain
+    }
+
+    private fun writeSecret(key: String, value: String?) {
+        if (value == null) {
+            prefs.edit().remove(key).apply()
+            return
+        }
+        val sealed = runCatching { SecretCipher.encrypt(value) }.getOrNull()
+        // If the keystore is unusable (very rare, broken firmware), keep working rather than lose
+        // the login - the value is then saved as before.
+        prefs.edit().putString(key, sealed ?: value).apply()
     }
 
     private inline fun <reified T> decode(json: String?): List<T> {

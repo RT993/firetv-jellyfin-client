@@ -24,13 +24,49 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # The release key lives only in this repository's Actions secrets (Settings > Secrets and
+      # variables > Actions): TREEHOUSE_KEYSTORE_BASE64 (the .jks file, base64-encoded),
+      # TREEHOUSE_KEYSTORE_PASSWORD, TREEHOUSE_KEY_ALIAS, TREEHOUSE_KEY_PASSWORD. Without them the
+      # release stops here, rather than being signed with the public debug key.
+      - name: Restore the release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TREEHOUSE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TREEHOUSE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TREEHOUSE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TREEHOUSE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::The release signing secrets are missing (TREEHOUSE_KEYSTORE_BASE64, TREEHOUSE_KEYSTORE_PASSWORD, TREEHOUSE_KEY_ALIAS, TREEHOUSE_KEY_PASSWORD)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "TREEHOUSE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+            echo "TREEHOUSE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "TREEHOUSE_KEY_ALIAS=$KEY_ALIAS"
+            echo "TREEHOUSE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       # The release build: not debuggable, so it starts much faster on a Fire Stick than the debug
-      # build. It's signed with the same checked-in key, so it installs over either build.
+      # build, and signed with the private release key.
       - name: Build release APK
         run: ./gradlew assembleRelease
 
+      - name: Check the APK is signed with the release key
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          if grep -qi "CN=Android Debug" certs.txt; then
+            echo "::error::The release APK is signed with the debug key."
+            exit 1
+          fi
+
       - name: Rename APK to a stable asset name
         run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/TreeHouse.apk
+
+      - name: Remove the signing key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2

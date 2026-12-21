@@ -12,3 +12,8 @@ local.properties
 
 # Graphify internal cache (regenerable)
 graphify-out/cache/
+
+# The real release signing key and its passwords - never commit these.
+keystore.properties
+*.jks
+release-keystore*
