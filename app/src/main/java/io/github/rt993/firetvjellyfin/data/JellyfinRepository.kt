@@ -322,7 +322,22 @@ class JellyfinRepository(
             if (start.isNaN() || end.isNaN() || end <= start) return null
             return PluginSegment((start * 1000).toLong(), (end * 1000).toLong())
         }
-        // Current plugin: every type at once.
+        // Plugin 12.x: a list of {Type, Start, End} in seconds (admin accounts only).
+        runCatching { fetch("/Episode/$id/Segments") }.getOrNull()?.let { body ->
+            val list = runCatching { org.json.JSONArray(body) }.getOrNull() ?: return@let
+            val result = LinkedHashMap<String, PluginSegment>()
+            for (i in 0 until list.length()) {
+                val obj = list.optJSONObject(i) ?: continue
+                fun field(name: String) = obj.opt(name) ?: obj.opt(name.replaceFirstChar { it.lowercase() })
+                if (field("Suppressed") == true) continue
+                val type = field("Type")?.toString() ?: continue
+                val start = (field("Start") as? Number)?.toDouble() ?: continue
+                val end = (field("End") as? Number)?.toDouble() ?: continue
+                if (end > start && type !in result) result[type] = PluginSegment((start * 1000).toLong(), (end * 1000).toLong())
+            }
+            if (result.isNotEmpty()) return@withContext result
+        }
+        // Plugin 1.10.x: every type at once.
         runCatching { fetch("/Episode/$id/IntroSkipperSegments") }.getOrNull()?.let { body ->
             val json = runCatching { JSONObject(body) }.getOrNull() ?: return@let
             val result = LinkedHashMap<String, PluginSegment>()

@@ -259,9 +259,21 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             // full item (for Play Next) and its intro/recap/outro segments doesn't delay when the
             // video starts.
             val itemDeferred = async { runCatching { repo.getItem(resolvedUserId, resolvedItemId) }.getOrNull() }
-            val introDeferred = async { runCatching { repo.getIntroSegment(resolvedItemId) }.getOrNull() }
-            val recapDeferred = async { runCatching { repo.getRecapSegment(resolvedItemId) }.getOrNull() }
-            val outroDeferred = async { runCatching { repo.getOutroSegment(resolvedItemId) }.getOrNull() }
+            val introDeferred = async {
+                runCatching { repo.getIntroSegment(resolvedItemId) }
+                    .onFailure { Log.w(TAG, "Intro segment request failed", it) }
+                    .getOrNull()
+            }
+            val recapDeferred = async {
+                runCatching { repo.getRecapSegment(resolvedItemId) }
+                    .onFailure { Log.w(TAG, "Recap segment request failed", it) }
+                    .getOrNull()
+            }
+            val outroDeferred = async {
+                runCatching { repo.getOutroSegment(resolvedItemId) }
+                    .onFailure { Log.w(TAG, "Outro segment request failed", it) }
+                    .getOrNull()
+            }
             val pluginDeferred = async { runCatching { repo.getIntroSkipperSegments(resolvedItemId) }.getOrDefault(emptyMap()) }
 
             // The server only applies our audioStreamIndex/subtitleStreamIndex overrides when
