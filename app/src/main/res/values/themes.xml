@@ -1,14 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- The app font is Gremlins (res/font/gremlins.ttf), the same face as the TREEHOUSE wordmark.
+         That copy has the characters the original only draws as a "Gremlins" logo (punctuation,
+         symbols, most accented letters) taken out, so Android falls back to the system font for
+         just those. Compose screens get it from TreeHouseTheme's typography. Subtitles keep the
+         system font. -->
     <style name="Theme.FireTvJellyfin" parent="Theme.Leanback">
         <item name="android:windowBackground">@color/background_dark</item>
+        <item name="android:fontFamily">@font/gremlins</item>
+        <item name="android:textViewStyle">@style/TreeHouse.TextView</item>
+        <item name="android:buttonStyle">@style/TreeHouse.Button</item>
+        <item name="android:editTextStyle">@style/TreeHouse.EditText</item>
+        <item name="browseTitleTextStyle">@style/TreeHouse.BrowseTitle</item>
     </style>
 
     <style name="Theme.FireTvJellyfin.Playback" parent="Theme.Leanback">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
+        <item name="android:fontFamily">@font/gremlins</item>
+        <item name="android:textViewStyle">@style/TreeHouse.TextView</item>
+    </style>
+
+    <style name="TreeHouse.TextView" parent="android:Widget.Material.TextView">
+        <item name="android:fontFamily">@font/gremlins</item>
+    </style>
+
+    <style name="TreeHouse.Button" parent="android:Widget.Material.Button">
+        <item name="android:fontFamily">@font/gremlins</item>
+    </style>
+
+    <style name="TreeHouse.EditText" parent="android:Widget.Material.EditText">
+        <item name="android:fontFamily">@font/gremlins</item>
+    </style>
+
+    <style name="TreeHouse.BrowseTitle" parent="Widget.Leanback.Title.Text">
+        <item name="android:fontFamily">@font/gremlins</item>
     </style>
 
 </resources>

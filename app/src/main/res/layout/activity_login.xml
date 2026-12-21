@@ -30,7 +30,7 @@
             android:text="@string/app_logo"
             android:textColor="@color/text_primary"
             android:textSize="26sp"
-            android:fontFamily="@font/royalty_criminals" />
+            android:fontFamily="@font/gremlins" />
 
         <TextView
             android:id="@+id/login_subtitle"
