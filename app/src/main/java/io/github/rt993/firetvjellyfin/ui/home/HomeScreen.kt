@@ -80,6 +80,7 @@ import io.github.rt993.firetvjellyfin.data.ServerHealth
 import io.github.rt993.firetvjellyfin.data.ServerHealthMonitor
 import io.github.rt993.firetvjellyfin.ui.theme.FocusableCard
 import io.github.rt993.firetvjellyfin.ui.theme.MetadataFont
+import io.github.rt993.firetvjellyfin.util.Season
 import io.github.rt993.firetvjellyfin.ui.theme.focusParallax
 import io.github.rt993.firetvjellyfin.ui.theme.kenBurnsDrift
 import io.github.rt993.firetvjellyfin.ui.theme.TreeHouseAccent
@@ -256,19 +257,30 @@ fun HomeScreen(
     // after that) instead of always snapping back to a fixed spot.
     val navBarFocusRequester = remember { FocusRequester() }
 
+    // Christmas dressing (tint, lights on the menu, snow) from 1 Dec to 6 Jan - see Christmas.kt.
+    val christmas = remember { Season.isChristmas() }
+
     TreeHouseTheme {
         Box(Modifier.fillMaxSize().background(TreeHouseBackground)) {
+            if (christmas) ChristmasTint(Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize()) {
-                TopNavBar(
-                    libraries = state.libraries,
-                    onLibrary = onOpenLibrary,
-                    onSettings = { showAccountMenu = true },
-                    focusRequester = navBarFocusRequester,
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .fillMaxWidth()
                         .padding(top = HERO_TOP_SAFE_MARGIN, start = HERO_HORIZONTAL_MARGIN, end = HERO_HORIZONTAL_MARGIN)
                         .padding(bottom = 20.dp),
-                )
+                ) {
+                    TopNavBar(
+                        libraries = state.libraries,
+                        onLibrary = onOpenLibrary,
+                        onSettings = { showAccountMenu = true },
+                        focusRequester = navBarFocusRequester,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (christmas) {
+                        TwinklingLights(Modifier.fillMaxWidth().height(34.dp).offset(y = (-10).dp))
+                    }
+                }
 
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     LazyColumn(
@@ -350,6 +362,8 @@ fun HomeScreen(
                     }
                 }
             }
+            // Over everything, but it's only drawing: it takes no focus or input.
+            if (christmas) Snowfall(Modifier.fillMaxSize())
         }
     }
 }

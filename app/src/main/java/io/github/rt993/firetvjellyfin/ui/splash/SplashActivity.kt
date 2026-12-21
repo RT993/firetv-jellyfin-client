@@ -21,6 +21,7 @@ import io.github.rt993.firetvjellyfin.ui.home.openHomeAsLastProfile
 // Profile picker disabled - see openHomeAsLastProfile.
 // import io.github.rt993.firetvjellyfin.ui.profile.ProfileSelectActivity
 import io.github.rt993.firetvjellyfin.ui.theme.fadeToNextScreen
+import io.github.rt993.firetvjellyfin.util.Season
 import io.github.rt993.firetvjellyfin.util.StartupTrace
 import io.github.rt993.firetvjellyfin.util.createLoader
 import kotlinx.coroutines.Job
@@ -94,7 +95,9 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
                 onIntroFinished()
             }
         })
-        exoPlayer.setMediaItem(MediaItem.fromUri("android.resource://$packageName/${R.raw.splash_intro}"))
+        // The Christmas intro (snow, a liquid tree, a Santa hat on the title) from 1 Dec to 6 Jan.
+        val intro = if (Season.isChristmas()) R.raw.splash_christmas else R.raw.splash_intro
+        exoPlayer.setMediaItem(MediaItem.fromUri("android.resource://$packageName/$intro"))
         exoPlayer.volume = 0f
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
@@ -159,7 +162,7 @@ class SplashActivity : FragmentActivity(R.layout.activity_splash) {
         private const val TAG = "SplashActivity"
         private const val PREFETCH_TIMEOUT_MS = 10_000L
 
-        // The intro is 5.5 s; this only matters if the video stalls or never starts.
+        // The intro is 5.5 s (6.6 s at Christmas); this only matters if the video stalls or never starts.
         private const val INTRO_SAFETY_TIMEOUT_MS = 10_000L
     }
 }
