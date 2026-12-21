@@ -79,6 +79,7 @@ import io.github.rt993.firetvjellyfin.data.JellyfinRepository
 import io.github.rt993.firetvjellyfin.data.ServerHealth
 import io.github.rt993.firetvjellyfin.data.ServerHealthMonitor
 import io.github.rt993.firetvjellyfin.ui.theme.FocusableCard
+import io.github.rt993.firetvjellyfin.ui.theme.MetadataFont
 import io.github.rt993.firetvjellyfin.ui.theme.focusParallax
 import io.github.rt993.firetvjellyfin.ui.theme.kenBurnsDrift
 import io.github.rt993.firetvjellyfin.ui.theme.TreeHouseAccent
@@ -779,17 +780,19 @@ private fun HeroDepthInfo(item: BaseItemDto, modifier: Modifier = Modifier) {
         Text(
             item.name.orEmpty(),
             color = TreeHouseTextPrimary,
+            fontFamily = MetadataFont,
             style = MaterialTheme.typography.headlineSmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(6.dp))
-        Text(buildMetaLine(item), color = TreeHouseTextSecondary, style = MaterialTheme.typography.bodySmall)
+        Text(buildMetaLine(item), color = TreeHouseTextSecondary, fontFamily = MetadataFont, style = MaterialTheme.typography.bodySmall)
         item.overview?.takeIf { it.isNotBlank() }?.let { overview ->
             Spacer(Modifier.height(10.dp))
             Text(
                 overview,
                 color = TreeHouseTextSecondary,
+                fontFamily = MetadataFont,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
@@ -914,7 +917,7 @@ private fun SpotlightCard(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(title.orEmpty(), color = TreeHouseTextPrimary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, color = TreeHouseTextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title.orEmpty(), color = TreeHouseTextPrimary, fontFamily = MetadataFont, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, color = TreeHouseTextSecondary, fontFamily = MetadataFont, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -29,6 +29,9 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ImageType
 
 /**
+ * Server metadata (series, season and episode names, summaries) is in the system font; the
+ * panel's own labels use the app font.
+ *
  * The player's Episodes panel: the series name, a row of season pills and a row of episode cards
  * (thumbnail, number and title, length, a two-line summary, how much has been watched), over the
  * bottom of the still-playing video. Focus starts on the episode that's playing.
@@ -114,7 +117,7 @@ class EpisodesPanel(
             text = current.seriesName ?: current.name
             setTextColor(activity.getColor(R.color.text_primary))
             textSize = 24f
-            setTypeface(typeface, Typeface.BOLD)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         })
@@ -150,7 +153,7 @@ class EpisodesPanel(
         text = season.name ?: "Season ${season.indexNumber ?: ""}"
         tag = season.id
         textSize = 15f
-        setTypeface(typeface, Typeface.BOLD)
+        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         setPadding(dp(20), dp(10), dp(20), dp(10))
         background = LiquidPillDrawable(activity)
         isFocusable = true
@@ -290,7 +293,7 @@ class EpisodesPanel(
             text = number + (episode.name ?: "")
             setTextColor(activity.getColor(R.color.text_primary))
             textSize = 15f
-            setTypeface(typeface, Typeface.BOLD)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
@@ -301,6 +304,7 @@ class EpisodesPanel(
         if (detail.isNotEmpty()) {
             card.addView(TextView(activity).apply {
                 text = detail
+                typeface = Typeface.DEFAULT
                 setTextColor(activity.getColor(R.color.text_secondary))
                 textSize = 12f
                 maxLines = 2

@@ -27,6 +27,12 @@ val TreeHouseUnreachable = Color(0xFFE53935)
 /** Gremlins, the TREEHOUSE wordmark's face - see res/values/themes.xml for the View side. */
 val TreeHouseFont = FontFamily(Font(R.font.gremlins))
 
+/**
+ * Server metadata - titles, episode names, overviews, cast, genres, years, badges - stays in the
+ * system font; Gremlins is for the app's own text (menus, buttons, headings, labels).
+ */
+val MetadataFont = FontFamily.Default
+
 private val TreeHouseTypography = Typography().let { base ->
     fun TextStyle.inFont() = copy(fontFamily = TreeHouseFont)
     Typography(

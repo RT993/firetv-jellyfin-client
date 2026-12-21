@@ -4,8 +4,10 @@
     <!-- The app font is Gremlins (res/font/gremlins.ttf), the same face as the TREEHOUSE wordmark.
          That copy has the characters the original only draws as a "Gremlins" logo (punctuation,
          symbols, most accented letters) taken out, so Android falls back to the system font for
-         just those. Compose screens get it from TreeHouseTheme's typography. Subtitles keep the
-         system font. -->
+         just those. Compose screens get it from TreeHouseTheme's typography. Server metadata
+         (titles, episode names, overviews, cast, genres, years, track names) is set back to the
+         system font where it's shown (MetadataFont in Compose, sans-serif / Typeface.DEFAULT in
+         Views), and so are subtitles. -->
     <style name="Theme.FireTvJellyfin" parent="Theme.Leanback">
         <item name="android:windowBackground">@color/background_dark</item>
         <item name="android:fontFamily">@font/gremlins</item>

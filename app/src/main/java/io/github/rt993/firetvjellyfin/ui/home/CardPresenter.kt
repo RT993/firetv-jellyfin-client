@@ -66,6 +66,9 @@ class CardPresenter(private val repository: JellyfinRepository) : Presenter() {
             background = ColorDrawable(Color.TRANSPARENT)
             clipRoundedCorners(context)
             foreground = focusBorderDrawable(context).apply { alpha = 0 }
+            // Titles and years come from the server: system font, not the app's Gremlins.
+            findViewById<android.widget.TextView>(androidx.leanback.R.id.title_text)?.typeface = android.graphics.Typeface.DEFAULT
+            findViewById<android.widget.TextView>(androidx.leanback.R.id.content_text)?.typeface = android.graphics.Typeface.DEFAULT
 
             val focusElevationPx = dpToPx(context, FOCUS_ELEVATION_DP)
             onFocusChangeListener = View.OnFocusChangeListener { view, hasFocus ->

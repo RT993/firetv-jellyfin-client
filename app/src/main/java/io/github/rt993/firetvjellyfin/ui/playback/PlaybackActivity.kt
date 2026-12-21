@@ -2,6 +2,7 @@ package io.github.rt993.firetvjellyfin.ui.playback
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -648,6 +649,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         fun addRow(list: LinearLayout, label: String, selected: Boolean, onPick: () -> Unit) {
             val row = TextView(this).apply {
                 text = if (selected) "✓  $label" else label
+                // Track names come from the server: system font, like the rest of the metadata.
+                typeface = Typeface.DEFAULT
                 setTextColor(getColor(R.color.text_primary))
                 textSize = 16f
                 background = LiquidPillDrawable(this@PlaybackActivity)

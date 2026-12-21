@@ -55,6 +55,7 @@ import com.bumptech.glide.integration.compose.GlideImage
 import io.github.rt993.firetvjellyfin.R
 import io.github.rt993.firetvjellyfin.data.JellyfinRepository
 import io.github.rt993.firetvjellyfin.ui.theme.BoxBlurTransformation
+import io.github.rt993.firetvjellyfin.ui.theme.MetadataFont
 import io.github.rt993.firetvjellyfin.ui.theme.FocusableCard
 import io.github.rt993.firetvjellyfin.ui.theme.focusParallax
 import io.github.rt993.firetvjellyfin.ui.theme.kenBurnsDrift
@@ -348,12 +349,12 @@ private fun DetailsMetadata(
                 alignment = Alignment.CenterStart,
             )
         } else {
-            Text(item.name.orEmpty(), style = MaterialTheme.typography.displaySmall.copy(shadow = TextShadow), color = TreeHouseTextPrimary)
+            Text(item.name.orEmpty(), style = MaterialTheme.typography.displaySmall.copy(shadow = TextShadow), color = TreeHouseTextPrimary, fontFamily = MetadataFont)
         }
 
         typeGenreLine(item).takeIf { it.isNotBlank() }?.let { line ->
             Spacer(Modifier.height(8.dp))
-            Text(line, color = TreeHouseTextSecondary, style = MaterialTheme.typography.bodyMedium.copy(shadow = TextShadow))
+            Text(line, color = TreeHouseTextSecondary, fontFamily = MetadataFont, style = MaterialTheme.typography.bodyMedium.copy(shadow = TextShadow))
         }
 
         item.overview?.takeIf { it.isNotBlank() }?.let { overview ->
@@ -361,6 +362,7 @@ private fun DetailsMetadata(
             Text(
                 overview,
                 color = TreeHouseTextSecondary,
+                fontFamily = MetadataFont,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium.copy(shadow = TextShadow),
@@ -374,7 +376,7 @@ private fun DetailsMetadata(
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (metaLine.isNotBlank()) {
-                    Text(metaLine, color = TreeHouseTextSecondary, style = MaterialTheme.typography.bodyMedium.copy(shadow = TextShadow))
+                    Text(metaLine, color = TreeHouseTextSecondary, fontFamily = MetadataFont, style = MaterialTheme.typography.bodyMedium.copy(shadow = TextShadow))
                 }
                 badges.forEach { TechnicalBadge(it) }
             }
@@ -428,6 +430,7 @@ private fun DetailsCast(item: BaseItemDto, modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.details_starring_format, cast.joinToString(", ")),
         color = TreeHouseTextSecondary,
+        fontFamily = MetadataFont,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.End,
@@ -443,7 +446,7 @@ private fun TechnicalBadge(text: String) {
             .border(1.dp, TreeHouseTextSecondary, RoundedCornerShape(4.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        Text(text, color = TreeHouseTextPrimary, style = MaterialTheme.typography.labelSmall)
+        Text(text, color = TreeHouseTextPrimary, fontFamily = MetadataFont, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -548,7 +551,7 @@ private fun SeasonsAndEpisodes(
                     border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, GlassBorder), shape = GlassShape)),
                     shape = ButtonDefaults.shape(shape = GlassShape),
                 ) {
-                    Text(season.name.orEmpty())
+                    Text(season.name.orEmpty(), fontFamily = MetadataFont)
                 }
             }
         }
@@ -581,6 +584,7 @@ private fun EpisodeCard(episode: BaseItemDto, repository: JellyfinRepository, on
         Text(
             "$number${episode.name.orEmpty()}",
             color = TreeHouseTextPrimary,
+            fontFamily = MetadataFont,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -630,6 +634,7 @@ private fun BoxSetMovieCard(movie: BaseItemDto, repository: JellyfinRepository, 
         Text(
             movie.name.orEmpty(),
             color = TreeHouseTextPrimary,
+            fontFamily = MetadataFont,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
