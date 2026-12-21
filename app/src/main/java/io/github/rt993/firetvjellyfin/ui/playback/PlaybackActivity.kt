@@ -38,6 +38,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -425,7 +426,22 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             .setDefaultRequestProperties(mapOf("Authorization" to authHeader))
         val mediaSourceFactory = DefaultMediaSourceFactory(this).setDataSourceFactory(httpDataSourceFactory)
 
-        val exoPlayer = ExoPlayer.Builder(this).setMediaSourceFactory(mediaSourceFactory).build().also { player = it }
+        // A smaller buffer than ExoPlayer's default: that allows ~130 MB of video in memory, which
+        // on a 1 GB Fire Stick drove the system to RUNNING_CRITICAL memory warnings during long,
+        // high-bitrate direct plays and, at worst, got the app killed mid-film ("app died" in
+        // logcat - see the onTrimMemory breadcrumbs in crash_log.txt). Capped by bytes first: a
+        // 4K remux still gets several seconds, a typical 1080p file the better part of a minute,
+        // which a home network refills far faster than it plays.
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(BUFFER_MIN_MS, BUFFER_MAX_MS, BUFFER_FOR_PLAYBACK_MS, BUFFER_AFTER_REBUFFER_MS)
+            .setTargetBufferBytes(BUFFER_TARGET_BYTES)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+        val exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
+            .build()
+            .also { player = it }
         // Subtitles are shown by SideloadedSubtitles, never by ExoPlayer: otherwise a text track
         // embedded in a direct-played file could show up on its own, on top of ours.
         exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
@@ -1113,6 +1129,14 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         val message = "PlaybackActivity.onTrimMemory($levelName) itemId=$itemId mode=$currentMode position=${player?.currentPosition}ms"
         Log.w(TAG, message)
         CrashLogger.logEvent(this, message)
+        // Give memory back before the system has to kill something: drop every parsed subtitle
+        // track except the one on screen, and Glide's in-memory images (Home's posters, which
+        // aren't visible during playback and reload from its disk cache).
+        if (level >= TRIM_MEMORY_RUNNING_LOW && level < TRIM_MEMORY_UI_HIDDEN) {
+            val keep = subtitleSourceFor(currentSubtitleStreamIndex)?.key
+            SideloadedSubtitles.trimTo(keep)
+            Glide.get(this).clearMemory()
+        }
     }
 
     override fun onStop() {
@@ -1137,6 +1161,11 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         private const val PROGRESS_UPDATE_MS = 500L
         private const val SUBTITLE_FETCH_TIMEOUT_MS = 120_000
         private const val SUBTITLE_TICK_MS = 100L
+        private const val BUFFER_MIN_MS = 15_000
+        private const val BUFFER_MAX_MS = 40_000
+        private const val BUFFER_FOR_PLAYBACK_MS = 2_500
+        private const val BUFFER_AFTER_REBUFFER_MS = 5_000
+        private const val BUFFER_TARGET_BYTES = 48 * 1024 * 1024
         private const val SUBTITLE_BACKGROUND = Color.TRANSPARENT
 
         // Chapter names are free text from whoever made the file, so these match loosely. "Opening
