@@ -98,6 +98,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -237,6 +238,9 @@ fun HomeScreen(
     // simply empty on a freshly-seeded server with little watch history.
     val heroItems = state.trending.ifEmpty { state.continueWatching }
 
+    // The Collections library's row sits at the very bottom; every other library keeps its order.
+    val (collectionLibraries, mainLibraries) = state.libraries.partition { it.collectionType == CollectionType.BOXSETS }
+
     val heroFocusRequester = remember { FocusRequester() }
     LaunchedEffect(state.isLoading) {
         if (!state.isLoading) runCatching { heroFocusRequester.requestFocus() }
@@ -249,7 +253,7 @@ fun HomeScreen(
     // Compose's recomposition-skipping for its entire content - on this app's low-end Fire Stick
     // target that meant the whole LazyColumn (every row, every card) re-executed on every
     // recomposition of this screen (e.g. every D-pad hero page), causing real, visible input lag.
-    val heroHeight = LocalConfiguration.current.screenHeightDp.dp * 0.62f
+    val heroHeight = LocalConfiguration.current.screenHeightDp.dp * 0.72f
 
     // A FocusRequester on the nav bar's own focus group, not one specific item inside it: Compose
     // remembers whichever child was last focused within a focus group, so requesting focus on the
@@ -306,7 +310,7 @@ fun HomeScreen(
                                     .padding(start = HERO_HORIZONTAL_MARGIN, end = HERO_HORIZONTAL_MARGIN),
                             )
                         }
-                        items(state.libraries, key = { it.id }) { library ->
+                        items(mainLibraries, key = { it.id }) { library ->
                             val libraryItems = state.libraryItems[library.id].orEmpty()
                             if (libraryItems.isNotEmpty()) {
                                 MediaRow(title = library.name.orEmpty()) {
@@ -325,6 +329,21 @@ fun HomeScreen(
                                 MediaRow(title = stringResource(R.string.home_continue_watching)) {
                                     itemsIndexed(state.continueWatching, key = { _, item -> item.id }) { _, mediaItem ->
                                         SpotlightCard(
+                                            item = mediaItem,
+                                            repository = repository,
+                                            onClick = { onOpenDetails(mediaItem) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        // Collections (box sets) go last, below Continue Watching.
+                        items(collectionLibraries, key = { it.id }) { library ->
+                            val libraryItems = state.libraryItems[library.id].orEmpty()
+                            if (libraryItems.isNotEmpty()) {
+                                MediaRow(title = library.name.orEmpty()) {
+                                    itemsIndexed(libraryItems, key = { _, item -> item.id }) { _, mediaItem ->
+                                        PosterCard(
                                             item = mediaItem,
                                             repository = repository,
                                             onClick = { onOpenDetails(mediaItem) },
