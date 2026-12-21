@@ -148,6 +148,10 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private lateinit var btnAudioTrack: View
     private lateinit var btnSubtitleTrack: View
     private lateinit var btnSkipIntro: View
+    private lateinit var btnEpisodes: View
+    private var currentItem: BaseItemDto? = null
+    private var episodesPanel: EpisodesPanel? = null
+    private val episodesOpen get() = episodesPanel?.isOpen == true
     private lateinit var btnSkipRecap: View
     private lateinit var upNextOverlay: View
     private lateinit var upNextTitle: TextView
@@ -208,6 +212,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         btnAudioTrack = findViewById(R.id.btn_audio_track)
         btnSubtitleTrack = findViewById(R.id.btn_subtitle_track)
         btnSkipIntro = findViewById(R.id.btn_skip_intro)
+        btnEpisodes = findViewById(R.id.btn_episodes)
+        btnEpisodes.setOnClickListener { openEpisodes() }
         btnSkipRecap = findViewById(R.id.btn_skip_recap)
         upNextOverlay = findViewById(R.id.up_next_overlay)
         upNextTitle = findViewById(R.id.up_next_title)
@@ -332,6 +338,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
                     "plugin=${plugin.keys}), recap=$recapSegment, outro=$outroSegment, chapters=${item?.chapters?.size ?: 0}",
             )
             if (item?.type == BaseItemKind.EPISODE) {
+                currentItem = item
+                btnEpisodes.visibility = if (item.seriesId != null) View.VISIBLE else View.GONE
                 nextEpisode = runCatching { repo.getNextEpisode(resolvedUserId, item) }.getOrNull()
             }
         }
@@ -752,7 +760,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         if (positionMs in startMs until endMs) {
             if (btnSkipIntro.visibility != View.VISIBLE) {
                 btnSkipIntro.visibility = View.VISIBLE
-                btnSkipIntro.requestFocus()
+                if (!episodesOpen) btnSkipIntro.requestFocus()
             }
         } else {
             hideSkipIntro()
@@ -770,7 +778,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         if (positionMs in startMs until endMs) {
             if (btnSkipRecap.visibility != View.VISIBLE) {
                 btnSkipRecap.visibility = View.VISIBLE
-                btnSkipRecap.requestFocus()
+                if (!episodesOpen) btnSkipRecap.requestFocus()
             }
         } else {
             hideSkipRecap()
@@ -798,7 +806,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             if (upNextOverlay.visibility != View.VISIBLE) {
                 upNextTitle.text = getString(R.string.playback_up_next_format, next.name)
                 upNextOverlay.visibility = View.VISIBLE
-                btnUpNextPlay.requestFocus()
+                if (!episodesOpen) btnUpNextPlay.requestFocus()
             }
             val secondsLeft = ((autoPlayAtMs - positionMs + 999) / 1000L)
             upNextCountdown.text = getString(R.string.playback_up_next_countdown_format, secondsLeft)
@@ -921,6 +929,44 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         btnPlayPause.requestFocus()
     }
 
+    /** Opens the Episodes panel over the video, which keeps playing underneath. */
+    private fun openEpisodes() {
+        val item = currentItem ?: return
+        val repo = repository ?: return
+        val user = userId ?: return
+        uiHandler.removeCallbacks(hideControlsRunnable)
+        controls.visibility = View.GONE
+        val panel = EpisodesPanel(
+            activity = this,
+            root = findViewById(android.R.id.content),
+            repository = repo,
+            userId = user,
+            current = item,
+            onPick = ::playEpisode,
+            onClosed = {
+                showControls()
+                btnEpisodes.requestFocus()
+            },
+        )
+        episodesPanel = panel
+        panel.open()
+    }
+
+    /** Starts [episode] from the Episodes panel, resuming it if it was part-watched. */
+    private fun playEpisode(episode: BaseItemDto) {
+        if (nextEpisodeStarted) return
+        nextEpisodeStarted = true
+        val resumeTicks = episode.userData?.takeIf { !it.played }?.playbackPositionTicks ?: 0L
+        startActivity(
+            Intent(this, PlaybackActivity::class.java)
+                .putExtra(EXTRA_ITEM_ID, episode.id.toString())
+                .putExtra(EXTRA_ITEM_NAME, episode.name)
+                .putExtra(EXTRA_START_POSITION_TICKS, resumeTicks),
+        )
+        fadeToNextScreen()
+        finish()
+    }
+
     private fun showControls() {
         if (!playerReady) return
         controls.visibility = View.VISIBLE
@@ -935,6 +981,14 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
      * exempted entirely so it always exits playback immediately, never just dismisses the overlay.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // While the Episodes panel is up, the remote drives the panel; Back closes it.
+        if (episodesOpen) {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.action == KeyEvent.ACTION_UP) episodesPanel?.close()
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode != KeyEvent.KEYCODE_BACK) {
             val wasHidden = controls.visibility != View.VISIBLE
             showControls()

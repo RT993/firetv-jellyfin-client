@@ -75,6 +75,8 @@
     <string name="playback_skip_intro">Skip Intro</string>
     <string name="playback_skip_recap">Skip Recap</string>
     <string name="playback_up_next_format">Up Next: %1$s</string>
+    <string name="playback_episodes">Episodes</string>
+    <string name="playback_now_playing">Now playing</string>
     <string name="playback_up_next_countdown_format">Playing in %1$ds</string>
     <string name="playback_play_now">Play Now</string>
     <string name="playback_audio_track">Audio</string>

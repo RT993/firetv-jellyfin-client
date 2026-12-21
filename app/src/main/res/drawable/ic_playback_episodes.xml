@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Episodes: a stack of three cards, front one largest. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4,9.5h16a1.5,1.5 0,0 1,1.5 1.5v8a1.5,1.5 0,0 1,-1.5 1.5H4A1.5,1.5 0,0 1,2.5 19v-8A1.5,1.5 0,0 1,4 9.5z" />
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M5.5,6h13a1,1 0,0 1,1 1v1H4.5V7a1,1 0,0 1,1 -1z" />
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M7.5,3h9a1,1 0,0 1,1 1v0.75h-11V4a1,1 0,0 1,1 -1z" />
+</vector>
