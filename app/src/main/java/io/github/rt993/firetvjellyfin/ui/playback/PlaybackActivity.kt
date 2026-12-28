@@ -127,6 +127,7 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
     private var currentAudioStreamIndex: Int? = null
     private var currentSubtitleStreamIndex: Int? = null
     private var pendingAudioStreamIndex: Int? = null
+    private var playbackDiagnostics: PlaybackDiagnostics? = null
     private var autoSkippedIntro = false
     private var autoSkippedRecap = false
     private var deleteOfferShown = false
@@ -493,6 +494,15 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
             .setLoadControl(loadControl)
             .build()
             .also { player = it }
+        // Records how this video plays (mode, size, bitrate, buffering pauses, dropped frames) to
+        // crash_log.txt, to tell network lag from decoding lag - see PlaybackDiagnostics.
+        val diagnostics = PlaybackDiagnostics(this) {
+            val video = mediaStreams.firstOrNull { it.type == MediaStreamType.VIDEO }
+            "mode=$currentMode file=${video?.codec}/${video?.width}x${video?.height}/${(video?.bitRate ?: 0) / 1_000_000}Mbps" +
+                " range=${video?.videoRangeType} item=$itemId"
+        }
+        playbackDiagnostics = diagnostics
+        exoPlayer.addAnalyticsListener(diagnostics)
         // Subtitles are shown by SideloadedSubtitles, never by ExoPlayer: otherwise a text track
         // embedded in a direct-played file could show up on its own, on top of ours.
         exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
@@ -1295,6 +1305,8 @@ class PlaybackActivity : FragmentActivity(R.layout.activity_playback) {
         super.onStop()
         val finalPositionMs = player?.currentPosition ?: 0L
         Log.i(TAG, "onStop isFinishing=$isFinishing position=${finalPositionMs}ms")
+        playbackDiagnostics?.summary()
+        playbackDiagnostics = null
         reportPlaybackStopped(currentMediaSourceId, currentPlaySessionId, finalPositionMs * 10_000L)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         uiHandler.removeCallbacksAndMessages(null)
